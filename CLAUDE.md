@@ -22,9 +22,10 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.git
 
 - `components/[name]/`: `[name]_controller.js`, `[name]_controller.test.js`, `README.md`.
 - `test/axe.js`: `getA11yViolations(node)`, run against each README's usage example (`color-contrast` and `region` rules off, since jsdom has no layout or full page).
-- `docs/`: Astro 5 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly. Dev server on port 3130. Cloudflare Pages needs `SKIP_DEPENDENCY_INSTALL=true` because of the root `yarn.lock`.
+- `docs/`: Astro 5 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly.
 - `docs/planning/`: planning docs, read on demand (issue assessment, Claude process plan).
-- `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it. Read it before changing a controller's behavior; most non-obvious decisions are recorded there.
+- `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it, read on demand.
+- `.claude/rules/`: path-scoped rules that load only when matching files are touched. `components.md` holds the controller and test lessons from past reviews; `docs.md` covers the docs site.
 
 ## Adding or changing a component
 

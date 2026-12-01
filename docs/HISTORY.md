@@ -146,3 +146,8 @@ None currently — the project is effectively feature-complete for its original 
 
 - Issues #32–#48 assessed in `docs/planning/issue-assessment-2026-11.md` (PR #50). Verdicts posted on each issue; #38 closed as well-covered and #36 merged into #33; #35/#44 retitled as recipes; #48's checklist rewritten.
 - `CLAUDE.md` trimmed from 228 lines (61 KB) to current state only. Everything above this section was moved here unchanged. Stale memories (project overview, next tasks) replaced; the demo follow-up reminder became a decision rule in `CLAUDE.md`. Baseline and results are recorded in `docs/planning/claude-process.md`.
+
+## 2026-12-01: Claude process pilot, phase 2
+
+- Added path-scoped rules: `.claude/rules/components.md` (`components/**`, `test/**`) collects the controller and test lessons from the history above (reconnect safety, stale indexes, `currentTarget`, config validation, `disconnect` cleanup, the listener-leak and fake-timer/axe test gotchas, jsdom gaps). `.claude/rules/docs.md` (`docs/**`) covers npm vs yarn, content sources, hand-written guide nav, screenshots, and Cloudflare settings.
+- `CLAUDE.md` now points to the rules; the Cloudflare detail moved from it into `docs.md`.
