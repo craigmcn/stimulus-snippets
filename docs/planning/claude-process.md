@@ -37,11 +37,31 @@ Each phase is one small PR, so it can be measured and reverted on its own.
 
 ### Phase 0: baseline
 
-Before changing anything, record in this file:
+Recorded 2026-12-01, before Phase 1. All snippet work waits until the process changes are in, so the review baseline comes from the last 11 controller PRs instead of a new one built the old way.
 
-- The size of always-loaded text: CLAUDE.md, the global CLAUDE.md and `active_projects.md`, and MEMORY.md (bytes now: 61,028 + 1,314 + 19,224 + 761).
-- The `/context` breakdown at the start of a fresh session in this repo.
-- On the next snippet PR, built the current way: the number of permission prompts, the number of review rounds (self-review, then Copilot), and the issues found after "done".
+**Always-loaded text in this repo** (bytes; roughly 4 bytes per token):
+
+| File                           | Before | After Phase 1 |
+| ------------------------------ | -----: | ------------: |
+| `CLAUDE.md` (repo)             | 61,028 |         4,083 |
+| `~/.claude/CLAUDE.md`          |  1,314 |         1,314 |
+| `~/.claude/active_projects.md` | 19,224 |        19,224 |
+| `MEMORY.md` (repo memory)      |    761 |           455 |
+| **Total**                      | 82,327 |  about 25,000 |
+
+That's about 20k → 6k tokens per session. `active_projects.md` is now the largest item; it's handled in section 4.
+
+**Controller PRs #14–#30** (11 PRs: #14, #15, #17, #19, #22–#27, #30):
+
+| Measure                                      | Total | Per PR |
+| -------------------------------------------- | ----: | -----: |
+| Commits                                      |    33 |    3.0 |
+| Copilot inline comments                      |    25 |    2.3 |
+| PRs where review found a real bug or doc gap |    10 |      — |
+
+Nearly every PR had at least one fix commit after the first push. Most of the bugs came from behavior jsdom can't show or from conventions that weren't checked (README rows, accessibility labels, `currentTarget` vs `target`). Phases 2–5 target exactly those. HISTORY.md has the details.
+
+**Not measurable by Claude:** the `/context` breakdown at session start and the number of permission prompts per PR. Craig, if you want these, run `/context` in a fresh session now and after Phase 3, and note prompts on the first snippet PR afterwards.
 
 ### Phase 1: trim instructions
 
