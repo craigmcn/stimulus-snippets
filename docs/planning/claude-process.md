@@ -35,6 +35,8 @@ From the background notes, in the order they matter here:
 
 Each phase is one small PR, so it can be measured and reverted on its own.
 
+**Status:** Phases 0–1 done (PR #51). Phase 2 in PR #52 (`.claude/rules/components.md` and `docs.md`).
+
 ### Phase 0: baseline
 
 Recorded 2026-12-01, before Phase 1. All snippet work waits until the process changes are in, so the review baseline comes from the last 11 controller PRs instead of a new one built the old way.
