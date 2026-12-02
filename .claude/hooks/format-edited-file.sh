@@ -14,4 +14,8 @@ case "$file" in
   "$dir"/node_modules/* | "$dir"/docs/node_modules/*) exit 0 ;;
 esac
 
-"$dir/node_modules/.bin/prettier" --write --ignore-unknown --log-level warn "$file"
+# Fresh clones and new worktrees have no node_modules yet; don't error on every edit.
+bin="$dir/node_modules/.bin/prettier"
+[ -x "$bin" ] || exit 0
+
+"$bin" --write --ignore-unknown --log-level warn "$file"
