@@ -24,7 +24,7 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.git
 - `test/axe.js`: `getA11yViolations(node)`, run against each README's usage example (`color-contrast` and `region` rules off, since jsdom has no layout or full page).
 - `docs/`: Astro 5 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly.
 - `docs/planning/`: planning docs, read on demand (issue assessment, Claude process plan).
-- `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it, read on demand.
+- `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it. Read on demand, and always before changing an existing controller's behavior: many of its quirks are deliberate and recorded only there.
 - `.claude/rules/`: path-scoped rules that load only when matching files are touched. `components.md` holds the controller and test lessons from past reviews; `docs.md` covers the docs site.
 
 ## Adding or changing a component
@@ -35,7 +35,6 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.git
 
 - **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Ask only if it fails a criterion but still looks worth doing.
 - **Behavior jsdom can't show** (`<dialog>` `showModal`, `DataTransfer`, layout, Turbo events): check it in Turbo's source or a real browser before calling it done. Don't infer it from passing tests.
-- **Docs CSS or layout change:** take a real screenshot (the `screenshot-mobile` skill) before calling it done.
 - **PR has a Copilot review:** run the `copilot-review-triage` skill.
 - **Controller PR merged:** in the same turn, offer to add its demo to `stimulus-snippets-demo` (below). Don't wait to be asked.
 - **Checkpoint:** dated write-ups go to `docs/HISTORY.md`. Update this file only when a current-state fact changes.
@@ -47,6 +46,6 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.git
 ## Tooling
 
 - Yarn 4.14.1 via Corepack, node-modules linker. Prettier defaults (`.prettierrc` is `{}`).
-- ESLint: `@eslint/js` recommended + `eslint-config-prettier` + `@vitest/eslint-plugin` (tests only); `docs/**` ignored. Browser globals a controller uses (`window`, `getComputedStyle`, `setInterval`, ...) must be added to `eslint.config.js`.
-- Vitest 4 + jsdom, scoped to `components/**/*.test.js`. Tests start a real Stimulus `Application`; copy the setup from an existing test file.
+- ESLint: `@eslint/js` recommended + `eslint-config-prettier` + `@vitest/eslint-plugin` (tests only); `docs/**` ignored.
+- Vitest 4 + jsdom, scoped to `components/**/*.test.js`.
 - Open work: [GitHub Project 13](https://github.com/users/craigmcn/projects/13) and roadmap issue #48.
