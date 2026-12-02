@@ -151,3 +151,10 @@ None currently — the project is effectively feature-complete for its original 
 
 - Added path-scoped rules: `.claude/rules/components.md` (`components/**`, `test/**`) collects the controller and test lessons from the history above (reconnect safety, stale indexes, `currentTarget`, config validation, `disconnect` cleanup, the listener-leak and fake-timer/axe test gotchas, jsdom gaps). `.claude/rules/docs.md` (`docs/**`) covers npm vs yarn, content sources, hand-written guide nav, screenshots, and Cloudflare settings.
 - `CLAUDE.md` now points to the rules; the Cloudflare detail moved from it into `docs.md`.
+
+## 2026-12-02: Claude process pilot, phase 3
+
+- `.claude/settings.json` gained two hooks, as scripts in `.claude/hooks/`. `guard-main-branch.sh` (PreToolUse, Bash) exits 2 on `git commit`/`git push` while on `main`/`master`, or on a push whose target is `main`/`master`, turning the global "never commit to main" prose rule into an enforced one. `format-edited-file.sh` (PostToolUse, Edit|Write) runs the repo's own Prettier on any file Claude edits inside the repo, so `format:check` failures stop reaching the pre-commit hook.
+- Force-push is denied; read-only `gh issue`/`gh pr` view, list, diff and checks, plus `npm run build`, were added to `allow`. `gh api` was left out on purpose: it can POST.
+- Verified live in-session: a badly formatted test file was rewritten on save, `git push --dry-run origin main` was blocked by the hook, and `git push --force --dry-run` was denied by the permission rule.
+- The guard's first version blocked its own PR command: the push-target check scanned the whole command line, so `git push ... && gh pr create --base main` looked like a push to `main`. It now checks only the `git push` segment (the command split on `;`, `&`, `|` and newlines).

@@ -45,6 +45,7 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.git
 
 ## Tooling
 
+- `.claude/settings.json` hooks (scripts in `.claude/hooks/`): `git commit`/`git push` are blocked on `main`/`master` and for pushes targeting them, and every file Claude edits is run through Prettier. Force-push is denied.
 - Yarn 4.14.1 via Corepack, node-modules linker. Prettier defaults (`.prettierrc` is `{}`).
 - ESLint: `@eslint/js` recommended + `eslint-config-prettier` + `@vitest/eslint-plugin` (tests only); `docs/**` ignored.
 - Vitest 4 + jsdom, scoped to `components/**/*.test.js`.
