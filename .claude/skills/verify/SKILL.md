@@ -9,7 +9,7 @@ description: Use when about to say a change in stimulus-snippets is done, fixed 
 
 ## Steps
 
-1. Run `yarn verify` from the repo root. It runs format, lint, `check:components` and the tests, plus the docs build when the docs site's inputs changed (`docs/src`, `docs/public`, docs config, or any `components/*/README.md`). Add `--docs` to force the build.
+1. Run `yarn verify` from the repo root. It runs format, lint, `check:components` and the tests, plus the docs build when the docs site's inputs changed (`docs/src`, `docs/public`, docs config, any `components/*/README.md`, or `.node-version`). Add `--docs` to force the build. Stop the docs dev server first (or restart it after): building while `astro dev` runs can corrupt its `docs/.astro` cache.
 2. If anything fails or is skipped, fix it and run `yarn verify` again. `yarn format` fixes format failures. A docs SKIP means `docs/node_modules` is missing: run `npm ci` in `docs/`.
 3. Report it with the summary block exactly as printed, for example:
 
@@ -19,9 +19,10 @@ description: Use when about to say a change in stimulus-snippets is done, fixed 
      PASS  lint
      PASS  components
      PASS  tests
+     --    docs build (no docs inputs changed; --docs to force)
    ```
 
-   Quote failing output only for checks you couldn't fix.
+   Quote failing output only for checks you couldn't fix. `--` means not needed, not a failure.
 
 ## What a pass doesn't prove
 

@@ -15,20 +15,25 @@ function git(...args) {
   return result.status === 0 ? result.stdout : "";
 }
 
-// What the Astro build reads: its own source plus every component README.
+// What the Astro build reads (its source, every component README) and the
+// Node version CI builds it with.
 const DOCS_INPUTS =
-  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^components\/[^/]+\/README\.md$/;
+  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^components\/[^/]+\/README\.md$|^\.node-version$/;
 
-function docsChanged() {
-  const base = git("merge-base", "HEAD", "main").trim();
-  const committed = base ? git("diff", "--name-only", base, "HEAD") : "";
-  // Porcelain lines are "XY path"; untracked and unstaged files count too.
-  const working = git("status", "--porcelain", "--untracked-files=all")
-    .split("\n")
-    .map((line) => line.slice(3));
-  return [...committed.split("\n"), ...working].some((file) =>
-    DOCS_INPUTS.test(file),
-  );
+// Files changed vs main: committed, staged, unstaged and untracked. -z keeps
+// paths unquoted, and --no-renames lists both sides of a rename.
+function changedFiles() {
+  const base = ["main", "origin/main"]
+    .map((ref) => git("merge-base", "HEAD", ref).trim())
+    .find(Boolean);
+  if (!base) return null;
+  return [
+    git("diff", "--name-only", "--no-renames", "-z", base),
+    git("diff", "--name-only", "--no-renames", "-z", "--cached", base),
+    git("ls-files", "--others", "--exclude-standard", "-z"),
+  ]
+    .join("\0")
+    .split("\0");
 }
 
 const checks = [
@@ -38,8 +43,19 @@ const checks = [
   ["tests", "yarn", ["test:run"]],
 ];
 
-if (process.argv.includes("--docs") || docsChanged()) {
-  checks.push(["docs build", "npm", ["run", "build"], join(root, "docs")]);
+const changed = changedFiles();
+let docsNotNeeded = false;
+const docsBuild = ["docs build", "npm", ["run", "build"], join(root, "docs")];
+if (process.argv.includes("--docs")) {
+  checks.push(docsBuild);
+} else if (changed === null) {
+  // Without a base to compare against, building is the safe choice.
+  console.log("verify: no main or origin/main to compare with; building docs");
+  checks.push(docsBuild);
+} else if (changed.some((file) => DOCS_INPUTS.test(file))) {
+  checks.push(docsBuild);
+} else {
+  docsNotNeeded = true;
 }
 
 const results = [];
@@ -53,14 +69,20 @@ for (const [label, command, args, cwd = root] of checks) {
     continue;
   }
   process.stdout.write(`\n── ${label}: ${command} ${args.join(" ")}\n`);
-  const { status } = spawnSync(command, args, { cwd, stdio: "inherit" });
-  results.push([label, status === 0 ? "PASS" : "FAIL", ""]);
+  const { status, error } = spawnSync(command, args, { cwd, stdio: "inherit" });
+  results.push([label, status === 0 ? "PASS" : "FAIL", error?.message ?? ""]);
+}
+
+if (docsNotNeeded) {
+  results.push(["docs build", "--", "no docs inputs changed; --docs to force"]);
 }
 
 console.log("\nverify:");
 for (const [label, outcome, note] of results) {
-  console.log(`  ${outcome}  ${label}${note ? ` (${note})` : ""}`);
+  console.log(`  ${outcome.padEnd(4)}  ${label}${note ? ` (${note})` : ""}`);
 }
-const failed = results.some(([, outcome]) => outcome !== "PASS");
+const failed = results.some(
+  ([, outcome]) => outcome === "FAIL" || outcome === "SKIP",
+);
 console.log(failed ? "\nverify: NOT done" : "\nverify: all checks passed");
 process.exit(failed ? 1 : 0);
