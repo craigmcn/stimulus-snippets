@@ -1,6 +1,6 @@
 # stimulus-snippets
 
-Copy-pasteable Stimulus JS controllers for Ruby on Rails, modeled after shadcn/ui: not an installable package, just files the user owns. 22 controllers in `components/`.
+Copy-pasteable Stimulus JS controllers for Ruby on Rails, modeled after shadcn/ui: not an installable package, just files the user owns. The controllers live in `components/`.
 
 - Vanilla JavaScript: no TypeScript, React or Vite, and no build output. `components/` is the deliverable.
 - No CSS: behavior only. Visual state goes in `data-*` attributes for the user's CSS.
@@ -15,6 +15,7 @@ yarn lint            # ESLint v9 flat config (pre-commit + CI)
 yarn test:run        # Vitest single run (pre-commit + CI); `yarn test` for watch mode
 yarn check:components   # every component has its files, README sections, a11y test, table row (pre-commit + CI)
 yarn new:component <name>   # scaffold a component; fill in its TODOs
+yarn verify          # all of the above plus the docs build when its inputs changed; pass/fail per check
 cd docs && npm run build   # docs site build (CI `docs` job)
 ```
 
@@ -27,6 +28,7 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn check:components && 
 - `docs/`: Astro 5 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly.
 - `docs/planning/`: planning docs, read on demand (issue assessment, Claude process plan).
 - `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it. Read on demand, and always before changing an existing controller's behavior: many of its quirks are deliberate and recorded only there.
+- `.claude/skills/`: `verify` (run before calling anything done) and `screenshot-mobile` (real screenshots of the docs site).
 - `.claude/rules/`: path-scoped rules that load only when matching files are touched. `components.md` holds the controller and test lessons from past reviews; `docs.md` covers the docs site.
 
 ## Adding or changing a component
@@ -35,6 +37,7 @@ Start with `yarn new:component <name>`. [CONTRIBUTING.md](CONTRIBUTING.md) is th
 
 ## Decision rules
 
+- **Before saying anything is done, committing or opening a PR:** run the `verify` skill (`yarn verify`) and report its summary.
 - **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Ask only if it fails a criterion but still looks worth doing.
 - **Behavior jsdom can't show** (`<dialog>` `showModal`, `DataTransfer`, layout, Turbo events): check it in Turbo's source or a real browser before calling it done. Don't infer it from passing tests.
 - **PR has a Copilot review:** run the `copilot-review-triage` skill.

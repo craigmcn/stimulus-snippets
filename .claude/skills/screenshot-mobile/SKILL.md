@@ -70,5 +70,5 @@ there's no quarantine flag and no permission prompt.
 Don't run `astro build` while `astro dev` is also running against the
 same `docs/.astro` content cache — it corrupted the dev server's state
 once (`UnknownFilesystemError` from Astro's content layer). If the dev
-server errors after a build, restart it: `rm -rf docs/.astro && npm
-run dev` (from `docs/`).
+server errors after a build, restart it from the repo root:
+`rm -rf docs/.astro && (cd docs && npm run dev)`.

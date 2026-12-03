@@ -35,7 +35,7 @@ From the background notes, in the order they matter here:
 
 Each phase is one small PR, so it can be measured and reverted on its own.
 
-**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (`scripts/new-component.mjs`, `scripts/check-components.mjs`).
+**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done: `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below).
 
 ### Phase 0: baseline
 
@@ -104,8 +104,9 @@ The "Adding a component" checklist then gets checked on every commit, and Claude
 
 ### Phase 5: skills (`.claude/skills/`)
 
-- **`verify`:** runs `yarn format:check`, `yarn lint`, `yarn test:run`, `yarn check:components`, and `npm run build` in `docs/` when `docs/` changed. Reports pass or fail for each, with the failing output. "Done" means `verify` passed.
+- **`verify`:** runs `yarn format:check`, `yarn lint`, `yarn test:run`, `yarn check:components`, and `npm run build` in `docs/` when `docs/` changed (implemented as: when the build's inputs changed). Reports pass or fail for each, with the failing output. "Done" means `verify` passed.
 - **`new-snippet`:** issue → check against the assessment criteria → plan mode (approved once) → `new-component.mjs` → test first → implement → `verify` → open the PR → demo follow-up reminder. Pilot it on **#41 cooldown** (small and self-contained) before relying on it, and compare against the Phase 0 numbers.
+- **Result (2026-12-03):** two fresh sessions planning #41 without a `new-snippet` skill already planned every step above from the existing CLAUDE.md, rules and scripts (plan mode included, since they ran in it). Writing the skill would have added text without changing behavior, so it wasn't built. #41 is still the first snippet on the new setup, and the measurement in section 5 starts there.
 - **Move `screenshot-mobile`** from `docs/.claude/skills/` to `.claude/skills/`, so it's offered from the repo root too.
 
 ### Phase 6: agents and parallel work
