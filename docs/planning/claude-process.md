@@ -35,7 +35,7 @@ From the background notes, in the order they matter here:
 
 Each phase is one small PR, so it can be measured and reverted on its own.
 
-**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (hooks and permissions in `.claude/settings.json`).
+**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (`scripts/new-component.mjs`, `scripts/check-components.mjs`).
 
 ### Phase 0: baseline
 

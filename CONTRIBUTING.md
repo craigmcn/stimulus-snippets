@@ -2,10 +2,13 @@
 
 ## Adding a component
 
+Run `yarn new:component [name]` (kebab-case) to scaffold steps 1–4 and the root README table row; then replace every `TODO`. `yarn check:components` (also run by the pre-commit hook and CI) fails until each component has all of the following.
+
 1. Create a new folder under `components/[name]/`.
 2. Add `[name]_controller.js` — the Stimulus controller.
 3. Add `[name]_controller.test.js`, including an "accessibility" describe block that runs `getA11yViolations` (from `test/axe.js`) against the documented usage example from the README — see existing controllers' test files for the pattern.
 4. Add `README.md` following the format below.
+5. Add a row to the Components table in the root `README.md`.
 
 ## Controller guidelines
 

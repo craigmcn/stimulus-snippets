@@ -37,6 +37,10 @@ export default [
     },
   },
   {
+    files: ["scripts/**"],
+    languageOptions: { globals: { process: "readonly" } },
+  },
+  {
     ...vitest.configs.recommended,
     files: ["**/*.test.js"],
   },
