@@ -25,6 +25,7 @@ jobs:
       - run: yarn install --immutable
       - run: yarn format:check
       - run: yarn lint
+      - run: yarn check:components
       - run: yarn test:run
 
   docs:

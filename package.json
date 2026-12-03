@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
+    "check:components": "node scripts/check-components.mjs",
+    "new:component": "node scripts/new-component.mjs",
     "prepare": "husky"
   },
   "devDependencies": {

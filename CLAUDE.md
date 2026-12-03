@@ -13,10 +13,12 @@ yarn format          # Prettier write
 yarn format:check    # Prettier check (pre-commit + CI)
 yarn lint            # ESLint v9 flat config (pre-commit + CI)
 yarn test:run        # Vitest single run (pre-commit + CI); `yarn test` for watch mode
+yarn check:components   # every component has its files, README sections, a11y test, table row (pre-commit + CI)
+yarn new:component <name>   # scaffold a component; fill in its TODOs
 cd docs && npm run build   # docs site build (CI `docs` job)
 ```
 
-Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.github/workflows/ci.yml`): the same checks plus the docs build, on PRs and weekly on `main`. Node version comes from `.node-version` (24).
+Pre-commit (Husky): `yarn format:check && yarn lint && yarn check:components && yarn test:run`. CI (`.github/workflows/ci.yml`): the same checks plus the docs build, on PRs and weekly on `main`. Node version comes from `.node-version` (24).
 
 ## Structure
 
@@ -29,7 +31,7 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn test:run`. CI (`.git
 
 ## Adding or changing a component
 
-[CONTRIBUTING.md](CONTRIBUTING.md) is the single source for the steps, controller guidelines and README format. Also add a row to the Components table in the root [README.md](README.md).
+Start with `yarn new:component <name>`. [CONTRIBUTING.md](CONTRIBUTING.md) is the single source for the steps, controller guidelines and README format; `yarn check:components` enforces the structural parts.
 
 ## Decision rules
 
