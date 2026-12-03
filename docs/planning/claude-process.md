@@ -35,7 +35,7 @@ From the background notes, in the order they matter here:
 
 Each phase is one small PR, so it can be measured and reverted on its own.
 
-**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done: `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below).
+**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done (PR #55): `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below). Phase 6 done: `ecosystem-check` agent and the worktree rule. Next: build #41 on the new setup and start section 5's measurement; section 4 after that.
 
 ### Phase 0: baseline
 
@@ -113,6 +113,7 @@ The "Adding a component" checklist then gets checked on every commit, and Claude
 
 - **`.claude/agents/ecosystem-check.md`:** Sonnet, with read and web tools only. Given a pattern, it checks stimulus-components, stimulus-use, Turbo and native HTML/CSS, then returns a short verdict (covered, partly covered or not covered) with links. This makes criteria 3 and 4 cheap to check, and the search results stay out of the main context.
 - **Worktrees for batches:** run independent snippets (Batch B in the assessment) in parallel worktrees, one PR each. Not worth it for single fixes.
+- **Result (2026-12-03):** tested on three patterns the assessment hadn't covered, with known answers. Exclusive accordion → covered (`<details name>` plus this repo's `accordion`). Infinite scroll → partly covered (Turbo lazy frames; gap is root-margin prefetch and non-Turbo use). Hover/focus tooltip → partly covered (`interestfor` is Chromium only). All three verdicts were right, and each report listed what it couldn't confirm. Cost about $0.30–0.40 and 75–110 seconds a check, all outside the main context. Release dates lacked years until the prompt pointed at the full npm registry document. A rerun of infinite scroll after that fix said covered rather than partly covered, naming the same small gap (prefetch distance, non-Turbo use): on borderline patterns, weigh the "gap" line, not the label. The worktree rule is a CLAUDE.md decision rule; there's nothing to build until a batch runs.
 
 ### Artifact chain (kept light)
 
