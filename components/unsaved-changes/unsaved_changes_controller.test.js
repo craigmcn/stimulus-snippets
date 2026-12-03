@@ -112,6 +112,71 @@ describe("UnsavedChangesController", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it("clears dirty state when Turbo actually starts a prevented submission", async () => {
+    await setup(FORM_HTML);
+    const form = document.querySelector("form");
+    form.dispatchEvent(new Event("input", { bubbles: true }));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      form.dispatchEvent(
+        new CustomEvent("turbo:submit-start", { bubbles: true }),
+      );
+    });
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await tick();
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+  });
+
+  it("restores dirty state when a Turbo submission fails", async () => {
+    await setup(FORM_HTML);
+    const form = document.querySelector("form");
+    form.dispatchEvent(new Event("input", { bubbles: true }));
+    form.dispatchEvent(
+      new CustomEvent("turbo:submit-start", { bubbles: true }),
+    );
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+    form.dispatchEvent(
+      new CustomEvent("turbo:submit-end", {
+        bubbles: true,
+        detail: { success: false },
+      }),
+    );
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+  });
+
+  it("does not mark an unchanged form dirty when Turbo fails", async () => {
+    await setup(FORM_HTML);
+    const form = document.querySelector("form");
+    form.dispatchEvent(
+      new CustomEvent("turbo:submit-start", { bubbles: true }),
+    );
+    form.dispatchEvent(
+      new CustomEvent("turbo:submit-end", {
+        bubbles: true,
+        detail: { success: false },
+      }),
+    );
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+  });
+
+  it("ignores submissions belonging to another form", async () => {
+    await setup(FORM_HTML + '<form id="other"></form>');
+    document
+      .getElementById("title")
+      .dispatchEvent(new Event("input", { bubbles: true }));
+    const other = document.getElementById("other");
+    other.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    other.dispatchEvent(
+      new CustomEvent("turbo:submit-start", { bubbles: true }),
+    );
+    await tick();
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+  });
+
   it("confirms before a Turbo visit when dirty, allowing the visit on confirm", async () => {
     await setup(FORM_HTML);
     const input = document.getElementById("title");
