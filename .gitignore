@@ -7,3 +7,6 @@ docs/.astro/
 docs/dist/
 
 .vscode/
+
+# Claude Code worktrees (one per snippet in a batch)
+.claude/worktrees/

@@ -3,7 +3,8 @@
 # targets main/master. Exit 2 blocks the call and shows stderr to Claude.
 set -u
 
-raw=$(jq -r '.tool_input.command // ""')
+input=$(cat)
+raw=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
 
 # Ignore heredoc bodies, quoted strings and comments, so commit messages and PR
 # bodies that mention "git push ... main" can't trigger a false block.
@@ -19,7 +20,10 @@ git_re='git(\s+-{1,2}[A-Za-z-]+(=\S+|\s+\S+)?)*\s+'
 
 printf '%s' "$cmd" | grep -Eq "(^|[;&|(]|\s)${git_re}(commit|push)(\s|\$)" || exit 0
 
-dir="${CLAUDE_PROJECT_DIR:-.}"
+# The hook input's cwd follows Claude into a worktree; CLAUDE_PROJECT_DIR
+# stays at the main checkout, so it would report the wrong branch there.
+dir=$(printf '%s' "$input" | jq -r '.cwd // empty')
+dir="${dir:-${CLAUDE_PROJECT_DIR:-.}}"
 branch=$(git -C "$dir" branch --show-current 2>/dev/null)
 
 if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then

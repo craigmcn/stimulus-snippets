@@ -28,6 +28,7 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn check:components && 
 - `docs/`: Astro 5 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly.
 - `docs/planning/`: planning docs, read on demand (issue assessment, Claude process plan).
 - `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it. Read on demand, and always before changing an existing controller's behavior: many of its quirks are deliberate and recorded only there.
+- `.claude/agents/ecosystem-check.md`: Sonnet, read and web tools only; returns a covered / partly / not covered verdict with links.
 - `.claude/skills/`: `verify` (run before calling anything done) and `screenshot-mobile` (real screenshots of the docs site).
 - `.claude/rules/`: path-scoped rules that load only when matching files are touched. `components.md` holds the controller and test lessons from past reviews; `docs.md` covers the docs site.
 
@@ -38,7 +39,8 @@ Start with `yarn new:component <name>`. [CONTRIBUTING.md](CONTRIBUTING.md) is th
 ## Decision rules
 
 - **Before saying anything is done, committing or opening a PR:** run the `verify` skill (`yarn verify`) and report its summary.
-- **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Ask only if it fails a criterion but still looks worth doing.
+- **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Delegate the research for criteria 3 and 4 to the `ecosystem-check` agent, pasting it the issue text; whether a package is mature enough to skip building stays your call. Ask only if it fails a criterion but still looks worth doing.
+- **Several independent snippets at once** (an assessment batch): one worktree and PR per snippet, each started with `claude -w <snippet>` in its own terminal (lands in the gitignored `.claude/worktrees/`). Run `yarn install` there first: without it the pre-commit hook silently doesn't run. A single fix or snippet stays in the main checkout.
 - **Behavior jsdom can't show** (`<dialog>` `showModal`, `DataTransfer`, layout, Turbo events): check it in Turbo's source or a real browser before calling it done. Don't infer it from passing tests.
 - **PR has a Copilot review:** run the `copilot-review-triage` skill.
 - **Controller PR merged:** in the same turn, offer to add its demo to `stimulus-snippets-demo` (below). Don't wait to be asked.
