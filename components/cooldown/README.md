@@ -74,6 +74,6 @@ Style the waiting button with `[aria-disabled="true"]`, not `:disabled`.
 
 ## Accessibility
 
-- The button gets `aria-disabled="true"` rather than `disabled`, and the controller blocks its clicks until the cooldown ends. Screen readers announce it as unavailable. Unlike `disabled`, it stays focusable, so focus isn't lost when `start` runs while the page stays put (e.g. a Turbo Stream response). A full page load or a Turbo Drive visit moves focus regardless.
+- The button gets `aria-disabled="true"` rather than `disabled`, and the controller blocks clicks, Enter and Space on it until the cooldown ends. Screen readers announce it as unavailable. It stays focusable, so focus stays on it when `start` runs from a button that doesn't submit a form through Turbo (e.g. one that sends with `fetch`). Turbo disables a form's submit button while the request runs, which moves focus off it, even when the response is a morph refresh.
 - The per-second countdown is not a live region: announcing every tick would be noise. Because it sits inside the button, it's part of the button's accessible name, so a screen reader user who moves to the button hears the time left.
 - Set `readyMessage` and add a `status` target to announce once, politely, when the button is available again. The message is cleared on `start`, so the next one is announced too.
