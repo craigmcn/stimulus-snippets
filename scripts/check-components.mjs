@@ -32,7 +32,11 @@ export function checkComponents(root) {
     }
 
     if (existsSync(files.readme)) {
-      const readme = readFileSync(files.readme, "utf8");
+      // Code fences may show headings or TODOs as examples; don't count them.
+      const readme = readFileSync(files.readme, "utf8").replace(
+        /^```[\s\S]*?^```/gm,
+        "",
+      );
       if (!/^# \S/.test(readme))
         fail("README.md must start with a `# Title` heading");
 

@@ -3,11 +3,13 @@
 // README) and adds a root README table row. The README and row start with TODO
 // markers, which check-components rejects until they're filled in.
 // Usage: node scripts/new-component.mjs <kebab-name> [repo-root]
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export function newComponent(name, root) {
+  if (!name) throw new Error("usage: yarn new:component <kebab-name>");
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name ?? "")) {
     throw new Error(`"${name}" isn't a kebab-case name, e.g. "save-shortcut"`);
   }
@@ -21,6 +23,8 @@ export function newComponent(name, root) {
     words.map((w) => w[0].toUpperCase() + w.slice(1)).join("") + "Controller";
   const example = `<div data-controller="${name}">\n  <p>Example content</p>\n</div>`;
 
+  // Add the row first: if the table can't be found, no half-made folder is left.
+  addTableRow(root, name);
   mkdirSync(dir);
   writeFileSync(join(dir, `${base}_controller.js`), controller());
   writeFileSync(
@@ -31,7 +35,6 @@ export function newComponent(name, root) {
     join(dir, "README.md"),
     readme(name, base, title, className, example),
   );
-  addTableRow(root, name);
 
   return [
     `components/${name}/${base}_controller.js`,
@@ -51,7 +54,7 @@ export default class extends Controller {
 }
 
 function test(name, base, className, example) {
-  const indented = example.replaceAll("\n", "\n        ");
+  const indented = example.replaceAll("\n", "\n          ");
   return `import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { Application } from "@hotwired/stimulus";
 import ${className} from "./${base}_controller";
@@ -82,18 +85,22 @@ describe("${className}", () => {
   it("connects", async () => {
     await setup(\`<div id="el" data-controller="${name}"></div>\`);
     const el = document.getElementById("el");
-    expect(application.getControllerForElementAndIdentifier(el, "${name}")).not.toBeNull();
+    expect(
+      application.getControllerForElementAndIdentifier(el, "${name}"),
+    ).not.toBeNull();
   });
 
   describe("accessibility", () => {
-    // Keep this fixture identical to the README's HTML example.
+    // Keep the fixture inside the wrapper identical to the README's HTML example.
     it("has no detectable accessibility violations using the documented usage example", async () => {
       await setup(\`
         <div id="example">
-        ${indented}
+          ${indented}
         </div>
       \`);
-      const violations = await getA11yViolations(document.getElementById("example"));
+      const violations = await getA11yViolations(
+        document.getElementById("example"),
+      );
       expect(violations).toEqual([]);
     });
   });
@@ -171,10 +178,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   );
   try {
     const created = newComponent(name, root);
+    // Line wrapping depends on the name's length, so let Prettier settle it
+    // rather than hand-wrapping the templates.
+    const prettier = join(root, "node_modules/.bin/prettier");
+    if (existsSync(prettier)) {
+      execFileSync(
+        prettier,
+        ["--write", "--log-level", "warn", `components/${name}`, "README.md"],
+        { cwd: root, stdio: "inherit" },
+      );
+    }
     console.log(`Created:\n${created.map((f) => `  ${f}`).join("\n")}`);
     console.log(
       "\nNext: write failing tests, implement, then replace every TODO." +
-        "\nRun `yarn format` to align the README table; `yarn check:components` fails until the TODOs are gone.",
+        "\n`yarn check:components` fails until the TODOs are gone.",
     );
   } catch (error) {
     console.error(`new-component: ${error.message}`);

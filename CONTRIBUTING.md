@@ -2,7 +2,7 @@
 
 ## Adding a component
 
-Run `yarn new:component [name]` (kebab-case) to scaffold steps 1–4 and the root README table row; then replace every `TODO`. `yarn check:components` (also run by the pre-commit hook and CI) fails until each component has all of the following.
+Run `yarn new:component [name]` (kebab-case) to scaffold steps 1–5; then replace every `TODO`. `yarn check:components` (also run by the pre-commit hook and CI) fails until each component has all of the following.
 
 1. Create a new folder under `components/[name]/`.
 2. Add `[name]_controller.js` — the Stimulus controller.
@@ -23,10 +23,10 @@ Run `yarn new:component [name]` (kebab-case) to scaffold steps 1–4 and the roo
 Each component README should include:
 
 1. **One-sentence description** — what it does, not how.
-2. **Usage** — copy the file, register the controller (with code example).
-3. **HTML** — one or more complete, copy-pasteable examples.
-4. **API** — targets, values, and actions in a table.
-5. **Accessibility notes** — ARIA roles, keyboard behaviour, screen reader considerations.
+2. `## Usage` — copy the file, register the controller (with code example).
+3. `## HTML` — one or more complete, copy-pasteable examples.
+4. `## API` — targets, values, and actions in a table.
+5. `## Accessibility` — ARIA roles, keyboard behaviour, screen reader considerations.
 
 ## Code style
 
