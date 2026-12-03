@@ -22,7 +22,7 @@ Lessons from past reviews (details and PR numbers in `docs/HISTORY.md`). CONTRIB
 - **Release what you hold.** Clear timers, `window`/`document` listeners and object URLs in `disconnect()`. Drop per-item state when the item finishes, not just on disconnect (`direct-upload-progress`'s Map).
 - **Update the UI synchronously from action methods.** Call a private method like `_activate()` directly; value-changed callbacks run async via MutationObserver (`tabs`).
 - **Intercepting a submit to replay it later:** keep `event.submitter` and replay with `requestSubmit(submitter)`. Plain `requestSubmit()` loses which button was clicked (`form-confirm`).
-- **Shared `submit` listeners:** another controller may `preventDefault()` after yours runs. Check `event.defaultPrevented` in a `queueMicrotask` (`unsaved-changes`).
+- **Shared `submit` listeners:** another controller may `preventDefault()` after yours runs. A `queueMicrotask` check of `event.defaultPrevented` (`unsaved-changes`) only waits for later listeners in jsdom: on a real click the microtask runs as soon as your listener returns (#58). Prefer an event that fires only when the submit goes ahead, like `turbo:submit-start`, and check it in a browser.
 - **Never name an action `initialize`.** It overrides Stimulus's lifecycle callback (`direct-upload-progress` uses `add`).
 - **Targets must be descendants** of the `data-controller` element, or lookups fail silently (`row-select`'s wrapper div).
 - **Generated markup needs no CSS to read correctly,** e.g. a text separator between spans (`file-preview`).
