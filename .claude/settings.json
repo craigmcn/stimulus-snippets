@@ -20,7 +20,15 @@
       "Bash(gh pr list*)",
       "Bash(gh pr diff*)",
       "Bash(gh pr checks*)",
-      "Bash(npm run build)"
+      "Bash(npm run build)",
+      "WebFetch(domain:developer.mozilla.org)",
+      "WebFetch(domain:registry.npmjs.org)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:turbo.hotwired.dev)",
+      "WebFetch(domain:stimulus-components.com)",
+      "WebFetch(domain:www.stimulus-components.com)",
+      "WebFetch(domain:web-platform-dx.github.io)"
     ],
     "deny": [
       "Bash(git push --force*)",
