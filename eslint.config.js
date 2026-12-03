@@ -3,7 +3,7 @@ import prettierConfig from "eslint-config-prettier";
 import vitest from "@vitest/eslint-plugin";
 
 export default [
-  { ignores: ["docs/**"] },
+  { ignores: ["docs/**", ".claude/worktrees/**"] },
   js.configs.recommended,
   prettierConfig,
   {

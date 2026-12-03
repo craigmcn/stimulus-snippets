@@ -39,8 +39,8 @@ Start with `yarn new:component <name>`. [CONTRIBUTING.md](CONTRIBUTING.md) is th
 ## Decision rules
 
 - **Before saying anything is done, committing or opening a PR:** run the `verify` skill (`yarn verify`) and report its summary.
-- **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Delegate criteria 3 and 4 (native? well-covered?) to the `ecosystem-check` agent, pasting it the issue text. Ask only if it fails a criterion but still looks worth doing.
-- **Several independent snippets at once** (an assessment batch): one git worktree and one PR per snippet. A single fix or snippet stays in the main checkout.
+- **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Delegate the research for criteria 3 and 4 to the `ecosystem-check` agent, pasting it the issue text; whether a package is mature enough to skip building stays your call. Ask only if it fails a criterion but still looks worth doing.
+- **Several independent snippets at once** (an assessment batch): one worktree and PR per snippet, each started with `claude -w <snippet>` in its own terminal (lands in the gitignored `.claude/worktrees/`). Run `yarn install` there first: without it the pre-commit hook silently doesn't run. A single fix or snippet stays in the main checkout.
 - **Behavior jsdom can't show** (`<dialog>` `showModal`, `DataTransfer`, layout, Turbo events): check it in Turbo's source or a real browser before calling it done. Don't infer it from passing tests.
 - **PR has a Copilot review:** run the `copilot-review-triage` skill.
 - **Controller PR merged:** in the same turn, offer to add its demo to `stimulus-snippets-demo` (below). Don't wait to be asked.
