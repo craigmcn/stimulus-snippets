@@ -42,6 +42,11 @@ data-cooldown-seconds-value="<%= [(@user.code_sent_at + 30.seconds - Time.curren
 
 Style the waiting button with `[aria-disabled="true"]`, not `:disabled`.
 
+### With Turbo
+
+- `submit->cooldown#start` starts the cooldown even if another controller cancels the submit (e.g. Cancel in [`form-confirm`](../form-confirm/)). Use `turbo:submit-start->cooldown#start` instead: it fires only when Turbo actually sends the request.
+- While the request runs, Turbo sets `disabled` on the submit button. If you set `Turbo.config.forms.submitter = "aria-disabled"`, Turbo removes `aria-disabled` when the request ends, so the button looks available during the cooldown (clicks are still blocked). Keep Turbo's default with this controller.
+
 ## API
 
 ### Targets
@@ -69,6 +74,6 @@ Style the waiting button with `[aria-disabled="true"]`, not `:disabled`.
 
 ## Accessibility
 
-- The button gets `aria-disabled="true"` rather than `disabled`, so it keeps keyboard focus after it's clicked. Screen readers announce it as unavailable ("dimmed" in VoiceOver), and the controller blocks its clicks until the cooldown ends.
+- The button gets `aria-disabled="true"` rather than `disabled`, and the controller blocks its clicks until the cooldown ends. Screen readers announce it as unavailable. Unlike `disabled`, it stays focusable, so focus isn't lost when `start` runs while the page stays put (e.g. a Turbo Stream response). A full page load or a Turbo Drive visit moves focus regardless.
 - The per-second countdown is not a live region: announcing every tick would be noise. Because it sits inside the button, it's part of the button's accessible name, so a screen reader user who moves to the button hears the time left.
 - Set `readyMessage` and add a `status` target to announce once, politely, when the button is available again. The message is cleared on `start`, so the next one is announced too.

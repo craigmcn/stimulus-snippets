@@ -226,6 +226,50 @@ describe("CooldownController", () => {
       expect(countdown().textContent).toBe("(4s)");
     });
 
+    it("resumes when the element is moved mid-countdown", async () => {
+      await setup(
+        fixture(`data-cooldown-seconds-value="3"`) +
+          `<div id="elsewhere"></div>`,
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+
+      document
+        .getElementById("elsewhere")
+        .append(document.querySelector("[data-controller]"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(countdown().textContent).toBe("(2s)");
+      expect(vi.getTimerCount()).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(button().hasAttribute("aria-disabled")).toBe(false);
+      expect(countdown().hidden).toBe(true);
+    });
+
+    it("clears a ready message left over when a new value restarts it", async () => {
+      await setup(
+        fixture(
+          `data-cooldown-seconds-value="1" data-cooldown-ready-message-value="Ready."`,
+        ),
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(status().textContent).toBe("Ready.");
+
+      document
+        .querySelector("[data-controller]")
+        .setAttribute("data-cooldown-seconds-value", "5");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(status().textContent).toBe("");
+    });
+
+    it("leaves an aria-disabled the author set when there's no cooldown", async () => {
+      await setup(`
+        <div data-controller="cooldown">
+          <button data-cooldown-target="button" aria-disabled="true">Resend code</button>
+        </div>
+      `);
+      expect(button().getAttribute("aria-disabled")).toBe("true");
+    });
+
     it("clears its timer on disconnect", async () => {
       await setup(fixture(`data-cooldown-seconds-value="10"`));
       document.body.innerHTML = "";

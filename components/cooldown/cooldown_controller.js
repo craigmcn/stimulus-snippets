@@ -27,17 +27,22 @@ export default class extends Controller {
       event.stopImmediatePropagation();
     };
     this.element.addEventListener("click", this._guard, true);
+
+    // A moved element reconnects without a value change, so resume from the
+    // deadline that disconnect() kept.
+    if (this._deadline && !this._timer) this._tick();
   }
 
   disconnect() {
     this.element.removeEventListener("click", this._guard, true);
-    this._stop();
+    clearTimeout(this._timer);
+    this._timer = null;
   }
 
-  // Runs on every connect and whenever the server-rendered value changes
-  // (e.g. a Turbo morph), so the page's remaining time always wins.
+  // Runs before the first connect and whenever the server-rendered value
+  // changes (e.g. a Turbo morph), so the page's remaining time wins.
   secondsValueChanged(seconds) {
-    this._run(seconds, false);
+    this._run(seconds);
   }
 
   start() {
@@ -48,17 +53,18 @@ export default class extends Controller {
       );
       return;
     }
-    this._run(seconds, true);
+    this._run(seconds);
   }
 
-  _run(seconds, restarting) {
+  _run(seconds) {
     this._stop();
     if (!Number.isFinite(seconds) || seconds <= 0) {
       this._render(0);
       return;
     }
 
-    if (restarting && this.hasStatusTarget) this.statusTarget.textContent = "";
+    // Cleared at every start, so the next ready message is announced again.
+    if (this.hasStatusTarget) this.statusTarget.textContent = "";
     // Count down to a fixed deadline, so a throttled background tab still
     // ends on time instead of one tick per second.
     this._deadline = Date.now() + seconds * 1000;
@@ -92,10 +98,13 @@ export default class extends Controller {
   _render(remaining) {
     if (this.hasButtonTarget) {
       // aria-disabled, not disabled, so a button that had focus keeps it.
+      // Only undo an aria-disabled this controller set, not the author's.
       if (remaining > 0) {
         this.buttonTarget.setAttribute("aria-disabled", "true");
-      } else {
+        this._setDisabled = true;
+      } else if (this._setDisabled) {
         this.buttonTarget.removeAttribute("aria-disabled");
+        this._setDisabled = false;
       }
     }
     if (this.hasCountdownTarget) {
