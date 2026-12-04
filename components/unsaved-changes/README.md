@@ -26,18 +26,21 @@ application.register("unsaved-changes", UnsavedChangesController);
 </form>
 ```
 
-Put `data-controller="unsaved-changes"` directly on the `<form>`. The controller listens for `input`/`change` anywhere inside it to mark the form dirty, and for the form's own `submit` event to mark it clean again — no per-field `data-action` wiring required.
+Put `data-controller="unsaved-changes"` directly on the `<form>`; on any other element it logs a `console.warn`, since submitting would never clear the flag. The controller listens for `input`/`change` anywhere inside it to mark the form dirty, with no per-field `data-action` wiring required. It marks the form clean again when the submission actually goes ahead:
+
+- **Turbo forms:** on `turbo:submit-start`, which Turbo fires only once it sends the request. If the request fails (a 4xx/5xx response, a network error), `turbo:submit-end` marks the form dirty again.
+- **Other forms** (`data-turbo="false"`, or no Turbo on the page): on a `submit` that no listener cancelled.
 
 When the form is dirty, leaving the page is guarded two ways:
 
 - **Full page unload** (closing the tab, typing a new URL, a non-Turbo link) — the browser's native `beforeunload` confirmation dialog appears. Browsers ignore custom `beforeunload` text for security reasons, so `messageValue` has no effect here.
 - **Turbo Drive visit** (`turbo:before-visit`, e.g. clicking a Turbo-managed link) — a `window.confirm()` dialog appears using `messageValue` (or a generic default), and the visit is cancelled if the user declines.
 
-> **Note:** The dirty flag clears as soon as `submit` fires and isn't cancelled, not when the server confirms success. If a submission fails validation and re-renders the form, the page is no longer guarded even though the edits weren't actually saved. This matches the controller's minimal scope — pair it with your framework's own validation-error handling if that gap matters for a given form.
+> **Note:** If a failed Turbo submission re-renders the page (e.g. a `422` with validation errors), the new form connects a fresh, clean controller, so the page is no longer guarded even though the edits weren't saved. Call `markDirty` from the re-rendered page if that gap matters. A non-Turbo submit clears the flag as the browser leaves the page, so a failure there reloads the page clean anyway.
 
-> **Note:** `turbo:before-visit` only fires for navigations Turbo Drive manages. If your app uses Turbo Streams to swap content without a full visit, call the `markClean` action manually after a successful save (e.g. from a `turbo:submit-end` listener) if you want the dirty flag cleared without a real `submit` event.
+> **Note:** `turbo:before-visit` only fires for navigations Turbo Drive manages. If you save the form's data some other way than submitting it (e.g. `fetch` from your own code), call the `markClean` action yourself after the save succeeds.
 
-> **Note:** Combining this controller with [form-confirm](../form-confirm/) on the same `<form>` works as expected — if form-confirm's confirmation dialog cancels the submit (the user clicks Cancel), this controller does not mark the form clean, so the unsaved-changes guard stays active.
+> **Note:** Combining this controller with [form-confirm](../form-confirm/) works in any layout: form-confirm on a wrapper, or both on the `<form>` in either order. Cancel in form-confirm's dialog keeps the guard; Proceed saves without an unsaved-changes prompt. The same goes for Turbo's own `data-turbo-confirm`.
 
 > **Note:** If a page has multiple `unsaved-changes`-controlled forms, declining one Turbo Drive visit confirmation prevents a second dirty form from also prompting for the same already-cancelled visit. Each _separate_ navigation attempt is still guarded independently per dirty form.
 
@@ -51,10 +54,10 @@ When the form is dirty, leaving the page is guarded two ways:
 
 ### Actions
 
-| Action      | Description                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `markDirty` | Marks the form as having unsaved changes. Called automatically on `input`/`change`; exposed for manual use (e.g. a rich-text editor that fires a custom change event instead). |
-| `markClean` | Marks the form as saved/unguarded. Called automatically on `submit`; exposed for manual use (e.g. a "discard changes" button, or after a successful Turbo Stream save).        |
+| Action      | Description                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `markDirty` | Marks the form as having unsaved changes. Called automatically on `input`/`change`; exposed for manual use (e.g. a rich-text editor that fires a custom change event instead).         |
+| `markClean` | Marks the form as saved/unguarded. Called automatically when a submission goes ahead; exposed for manual use (e.g. a "discard changes" button, or after saving with your own `fetch`). |
 
 ## Accessibility
 

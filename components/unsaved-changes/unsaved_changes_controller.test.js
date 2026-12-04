@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Application } from "@hotwired/stimulus";
 import UnsavedChangesController from "./unsaved_changes_controller";
+import FormConfirmController from "../form-confirm/form_confirm_controller";
 import { getA11yViolations } from "../../test/axe";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -12,6 +13,32 @@ const FORM_HTML = `
     <button type="submit">Save</button>
   </form>
 `;
+
+// Mimics Turbo's document submit listener: it takes over any submit that
+// isn't already cancelled, then stops it reaching window (turbo.js 2.0.23).
+function simulateTurbo() {
+  const listener = (event) => {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.target.dispatchEvent(
+      new CustomEvent("turbo:submit-start", {
+        bubbles: true,
+        detail: { formSubmission: {} },
+      }),
+    );
+  };
+  document.addEventListener("submit", listener);
+  return () => document.removeEventListener("submit", listener);
+}
+
+function dispatchSubmit(form) {
+  form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+}
+
+function dispatchTurbo(form, name, detail) {
+  form.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+}
 
 function dispatchBeforeUnload() {
   const event = new Event("beforeunload", { cancelable: true });
@@ -80,36 +107,238 @@ describe("UnsavedChangesController", () => {
     const input = document.getElementById("title");
 
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    form.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
-    await tick();
+    dispatchSubmit(form);
 
     const event = dispatchBeforeUnload();
 
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("does not clear the dirty state when another listener cancels the submit (e.g. form-confirm)", async () => {
+  it.each(["form", "document"])(
+    "does not clear the dirty state when a later %s listener cancels the submit",
+    async (where) => {
+      await setup(FORM_HTML);
+      const form = document.querySelector("form");
+      const target = where === "form" ? form : document;
+      const cancel = (event) => event.preventDefault();
+      target.addEventListener("submit", cancel);
+
+      document
+        .getElementById("title")
+        .dispatchEvent(new Event("input", { bubbles: true }));
+      dispatchSubmit(form);
+      target.removeEventListener("submit", cancel);
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    },
+  );
+
+  it("ignores a submit of another form", async () => {
+    await setup(`${FORM_HTML}<form id="other"></form>`);
+    document
+      .getElementById("title")
+      .dispatchEvent(new Event("input", { bubbles: true }));
+
+    dispatchSubmit(document.getElementById("other"));
+
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+  });
+
+  describe("under Turbo", () => {
+    let stopTurbo;
+
+    beforeEach(() => {
+      stopTurbo = simulateTurbo();
+    });
+
+    afterEach(() => stopTurbo());
+
+    async function dirtyForm() {
+      await setup(FORM_HTML);
+      document
+        .getElementById("title")
+        .dispatchEvent(new Event("input", { bubbles: true }));
+      return document.querySelector("form");
+    }
+
+    it("clears the dirty state on turbo:submit-start, though Turbo prevented the submit", async () => {
+      const form = await dirtyForm();
+
+      dispatchSubmit(form);
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+    });
+
+    it("stays dirty when the submit never reaches turbo:submit-start (e.g. data-turbo-confirm declined)", async () => {
+      await dirtyForm();
+      stopTurbo();
+      // Turbo prevents the submit, then its confirm is declined: no submit-start.
+      document.addEventListener(
+        "submit",
+        (event) => {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        },
+        { once: true },
+      );
+
+      dispatchSubmit(document.querySelector("form"));
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it("ignores turbo:submit-start from another form", async () => {
+      await setup(`${FORM_HTML}<form id="other"></form>`);
+      document
+        .getElementById("title")
+        .dispatchEvent(new Event("input", { bubbles: true }));
+
+      dispatchSubmit(document.getElementById("other"));
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it("re-marks the form dirty when the submission fails", async () => {
+      const form = await dirtyForm();
+      const formSubmission = {};
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission });
+
+      dispatchTurbo(form, "turbo:submit-end", {
+        formSubmission,
+        success: false,
+      });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it("treats a submit-end without a result (e.g. an aborted request) as failed", async () => {
+      const form = await dirtyForm();
+      const formSubmission = {};
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission });
+
+      dispatchTurbo(form, "turbo:submit-end", { formSubmission });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it("stays clean when the submission succeeds", async () => {
+      const form = await dirtyForm();
+      const formSubmission = {};
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission });
+
+      dispatchTurbo(form, "turbo:submit-end", {
+        formSubmission,
+        success: true,
+      });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+    });
+
+    it("stays clean when a submission of an unchanged form fails", async () => {
+      await setup(FORM_HTML);
+      const form = document.querySelector("form");
+      const formSubmission = {};
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission });
+
+      dispatchTurbo(form, "turbo:submit-end", {
+        formSubmission,
+        success: false,
+      });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+    });
+
+    it("ignores the end of a superseded submission", async () => {
+      const form = await dirtyForm();
+      const first = {};
+      const second = {};
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission: first });
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission: second });
+
+      dispatchTurbo(form, "turbo:submit-end", { formSubmission: first });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+    });
+  });
+
+  // jsdom dispatches every submit from script, so this can't reproduce the
+  // click/Enter ordering from #60; it checks the outcome in each layout.
+  describe("with form-confirm", () => {
+    const dialog = `
+      <dialog data-form-confirm-target="dialog">
+        <button type="button" id="proceed" data-action="click->form-confirm#proceed">Save</button>
+        <button type="button" id="cancel" data-action="click->form-confirm#cancel">Cancel</button>
+      </dialog>`;
+    const form = (controllers, inner = "") => `
+      <form data-controller="${controllers}" data-action="submit->form-confirm#intercept">
+        <label for="title">Title</label>
+        <input id="title" type="text" name="title" />
+        <button type="submit">Save</button>
+        ${inner}
+      </form>`;
+    const layouts = {
+      wrapper: `<div data-controller="form-confirm">${form("unsaved-changes")}${dialog}</div>`,
+      "form-confirm first": form("form-confirm unsaved-changes", dialog),
+      "unsaved-changes first": form("unsaved-changes form-confirm", dialog),
+    };
+
+    beforeEach(() => {
+      application.register("form-confirm", FormConfirmController);
+    });
+
+    describe.each([true, false])("Turbo loaded: %s", (turbo) => {
+      let stopTurbo = () => {};
+
+      beforeEach(() => {
+        if (turbo) stopTurbo = simulateTurbo();
+      });
+
+      afterEach(() => stopTurbo());
+
+      it.each(Object.keys(layouts))(
+        "%s: Cancel keeps the guard, Proceed clears it",
+        async (layout) => {
+          await setup(layouts[layout]);
+          const formEl = document.querySelector("form");
+          const save = formEl.querySelector('button[type="submit"]');
+          // jsdom can't navigate. Added after connect(), so it runs after
+          // the controller's own window listener.
+          const stopNavigation = (event) => event.preventDefault();
+          window.addEventListener("submit", stopNavigation);
+          document
+            .getElementById("title")
+            .dispatchEvent(new Event("input", { bubbles: true }));
+
+          save.click();
+          document.getElementById("cancel").click();
+          expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+
+          save.click();
+          document.getElementById("proceed").click();
+          window.removeEventListener("submit", stopNavigation);
+          expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+        },
+      );
+    });
+  });
+
+  it("warns once when the controller isn't on a <form>", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await setup(`<div data-controller="unsaved-changes"><form></form></div>`);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("[unsaved-changes]");
+    warn.mockRestore();
+  });
+
+  it("doesn't warn on a <form>", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
     await setup(FORM_HTML);
-    const form = document.querySelector("form");
-    const input = document.getElementById("title");
 
-    // Simulates a controller like form-confirm sharing the same submit
-    // event and deferring the real submission behind a confirmation
-    // dialog. Registered after unsaved-changes's own listener, the same
-    // way a second data-controller token on the form would be.
-    form.addEventListener("submit", (event) => event.preventDefault());
-
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    form.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true }),
-    );
-    await tick();
-
-    const event = dispatchBeforeUnload();
-
-    expect(event.defaultPrevented).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("confirms before a Turbo visit when dirty, allowing the visit on confirm", async () => {
@@ -207,6 +436,22 @@ describe("UnsavedChangesController", () => {
 
     const event = dispatchBeforeUnload();
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("removes its window submit listener on disconnect", async () => {
+    await setup(FORM_HTML);
+    const form = document.querySelector("form");
+    const controller = application.getControllerForElementAndIdentifier(
+      form,
+      "unsaved-changes",
+    );
+    const markClean = vi.spyOn(controller, "markClean");
+
+    form.remove();
+    await tick();
+    dispatchSubmit(form);
+
+    expect(markClean).not.toHaveBeenCalled();
   });
 
   describe("accessibility", () => {
