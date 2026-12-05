@@ -7,15 +7,26 @@ export default class extends Controller {
 
   connect() {
     this._dirty = false;
+    this._dirtyBeforeSubmit = false;
     this._onChange = () => this.markDirty();
     this._onSubmit = (event) => {
-      // Deferred so that any other listener on this same submit event
-      // (e.g. form-confirm's intercept(), which calls preventDefault() to
-      // pause for a confirmation dialog) has already run by the time this
-      // checks defaultPrevented, regardless of listener registration order.
-      queueMicrotask(() => {
-        if (!event.defaultPrevented) this.markClean();
-      });
+      // Observe the submit after form and document listeners have had a
+      // chance to cancel it. Turbo's prevented submits use submit-start.
+      if (event.target === this.element && !event.defaultPrevented) {
+        this.markClean();
+      }
+    };
+    this._onTurboSubmitStart = (event) => {
+      if (event.target !== this.element) return;
+      this._dirtyBeforeSubmit = this._dirty;
+      this.markClean();
+    };
+    this._onTurboSubmitEnd = (event) => {
+      if (event.target !== this.element) return;
+      if (event.detail.success === false && this._dirtyBeforeSubmit) {
+        this.markDirty();
+      }
+      this._dirtyBeforeSubmit = false;
     };
     this._onBeforeUnload = (event) => {
       if (!this._dirty) return;
@@ -30,7 +41,12 @@ export default class extends Controller {
 
     this.element.addEventListener("input", this._onChange);
     this.element.addEventListener("change", this._onChange);
-    this.element.addEventListener("submit", this._onSubmit);
+    window.addEventListener("submit", this._onSubmit);
+    this.element.addEventListener(
+      "turbo:submit-start",
+      this._onTurboSubmitStart,
+    );
+    this.element.addEventListener("turbo:submit-end", this._onTurboSubmitEnd);
     window.addEventListener("beforeunload", this._onBeforeUnload);
     document.addEventListener("turbo:before-visit", this._onBeforeVisit);
   }
@@ -38,7 +54,15 @@ export default class extends Controller {
   disconnect() {
     this.element.removeEventListener("input", this._onChange);
     this.element.removeEventListener("change", this._onChange);
-    this.element.removeEventListener("submit", this._onSubmit);
+    window.removeEventListener("submit", this._onSubmit);
+    this.element.removeEventListener(
+      "turbo:submit-start",
+      this._onTurboSubmitStart,
+    );
+    this.element.removeEventListener(
+      "turbo:submit-end",
+      this._onTurboSubmitEnd,
+    );
     window.removeEventListener("beforeunload", this._onBeforeUnload);
     document.removeEventListener("turbo:before-visit", this._onBeforeVisit);
   }
