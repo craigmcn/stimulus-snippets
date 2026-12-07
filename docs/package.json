@@ -9,8 +9,9 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.3",
-    "astro": "^5.0.0"
+    "@astrojs/markdown-satteri": "^0.4.10",
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.4.14"
   },
   "engines": {
     "node": ">=24"
