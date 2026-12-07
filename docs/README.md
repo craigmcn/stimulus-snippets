@@ -1,6 +1,6 @@
 # docs
 
-Astro 5 documentation site for stimulus-snippets, deployed to [stimulus-snippets.dev](https://stimulus-snippets.dev).
+Astro 7 documentation site for stimulus-snippets, deployed to [stimulus-snippets.dev](https://stimulus-snippets.dev).
 
 **This subfolder is a standalone npm project** — it is not part of the root Yarn workspace. Use `npm` here, not `yarn`.
 

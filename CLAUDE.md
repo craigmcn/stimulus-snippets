@@ -25,7 +25,7 @@ Pre-commit (Husky): `yarn format:check && yarn lint && yarn check:components && 
 
 - `components/[name]/`: `[name]_controller.js`, `[name]_controller.test.js`, `README.md`.
 - `test/axe.js`: `getA11yViolations(node)`, run against each README's usage example (`color-contrast` and `region` rules off, since jsdom has no layout or full page).
-- `docs/`: Astro 5 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly.
+- `docs/`: Astro 7 site at [stimulus-snippets.dev](https://stimulus-snippets.dev). A **standalone npm project**: use `npm`, not `yarn`, inside it. It renders `components/*/README.md` and `docs/src/content/guides/*.md` directly.
 - `docs/planning/`: planning docs, read on demand (issue assessment, Claude process plan).
 - `docs/HISTORY.md`: dated narrative of past work and the reasoning behind it. Read on demand, and always before changing an existing controller's behavior: many of its quirks are deliberate and recorded only there.
 - `.claude/agents/ecosystem-check.md`: Sonnet, read and web tools only; returns a covered / partly / not covered verdict with links.
