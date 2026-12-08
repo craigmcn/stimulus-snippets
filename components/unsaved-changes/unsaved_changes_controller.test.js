@@ -259,6 +259,34 @@ describe("UnsavedChangesController", () => {
 
       expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
     });
+
+    it("keeps the edits guarded when an aborted submission ends before its replacement starts and fails", async () => {
+      const form = await dirtyForm();
+      const first = {};
+      const second = {};
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission: first });
+      dispatchTurbo(form, "turbo:submit-end", { formSubmission: first });
+      dispatchTurbo(form, "turbo:submit-start", { formSubmission: second });
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
+
+      dispatchTurbo(form, "turbo:submit-end", {
+        formSubmission: second,
+        success: false,
+      });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
+
+    it("ignores a submit-end whose start it never saw (e.g. it reconnected mid-request)", async () => {
+      const form = await dirtyForm();
+
+      dispatchTurbo(form, "turbo:submit-end", {
+        formSubmission: {},
+        success: true,
+      });
+
+      expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
+    });
   });
 
   // jsdom dispatches every submit from script, so this can't reproduce the
@@ -447,7 +475,9 @@ describe("UnsavedChangesController", () => {
     );
     const markClean = vi.spyOn(controller, "markClean");
 
-    form.remove();
+    // Disconnect but keep the form attached: a detached form's submit never
+    // reaches window, so removing it would pass even with a leaked listener.
+    form.removeAttribute("data-controller");
     await tick();
     dispatchSubmit(form);
 

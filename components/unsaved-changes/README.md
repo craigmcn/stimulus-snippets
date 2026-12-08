@@ -28,8 +28,8 @@ application.register("unsaved-changes", UnsavedChangesController);
 
 Put `data-controller="unsaved-changes"` directly on the `<form>`; on any other element it logs a `console.warn`, since submitting would never clear the flag. The controller listens for `input`/`change` anywhere inside it to mark the form dirty, with no per-field `data-action` wiring required. It marks the form clean again when the submission actually goes ahead:
 
-- **Turbo forms:** on `turbo:submit-start`, which Turbo fires only once it sends the request. If the request fails (a 4xx/5xx response, a network error), `turbo:submit-end` marks the form dirty again.
-- **Other forms** (`data-turbo="false"`, or no Turbo on the page): on a `submit` that no listener cancelled.
+- **Turbo forms:** on `turbo:submit-start`, which Turbo fires only once it sends the request. If the request fails (a 4xx/5xx response, including a `422` Turbo Stream that leaves the form in place, or a network error), `turbo:submit-end` marks the form dirty again. You don't need your own `turbo:submit-end` listener calling `markClean`; one would undo that.
+- **Other forms** (`data-turbo="false"`, or no Turbo on the page): on a `submit` that no listener cancelled, seen from a `window` listener. A submit that another script cancels to send itself (rails-ujs `data-remote`, for example), or whose propagation is stopped before it reaches `window`, leaves the form dirty: call `markClean` once that save succeeds, e.g. `data-action="ajax:success->unsaved-changes#markClean"`.
 
 When the form is dirty, leaving the page is guarded two ways:
 
