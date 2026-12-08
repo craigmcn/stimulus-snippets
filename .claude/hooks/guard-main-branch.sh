@@ -27,34 +27,52 @@ targets=$(printf '%s' "$raw" | CWD="$cwd" perl -0777 -ne '
   $s =~ s/(^|\s)#[^\n]*/$1/g;
 
   my $home = $ENV{HOME} // "";
+  my $unq = sub { my $t = shift; $t =~ s/\0(\d+)\0/$q[$1]/g; $t };
+  # A path we cannot resolve ($VAR, $(...), missing dir) returns undef and
+  # the caller keeps the current dir: failing open there would let a commit on
+  # main through, as the start-dir check never did.
   my $path_in = sub {
     my ($base, $p) = @_;
-    $p =~ s/\0(\d+)\0/$q[$1]/g;
+    return undef unless defined $p;
+    $p = $unq->($p);
     $p =~ s{^(?:~|\$HOME|\$\{HOME\})(?=/|$)}{$home};
-    return $p =~ m{^/} ? $p : "$base/$p";
+    return undef if $p =~ /[\$`]/;
+    $p = "$base/$p" unless $p =~ m{^/};
+    return -d $p ? $p : undef;
   };
 
   my $dir = $ENV{CWD};
+  my $prev;
   for my $seg (split /\n|;|&&|\|\||[|&]/, $s) {
     $seg =~ s/^[\s({]+//;
+    $seg =~ s/^(?:(?:if|then|else|elif|do|while|until|!)\s+)+//;
     $seg =~ s/\s+$//;
-    if ($seg =~ /^cd(?:\s+(.*))?$/) {
-      my @args = grep { !/^-/ } split /\s+/, ($1 // "");
-      $dir = @args ? $path_in->($dir, $args[-1]) : $home;
+    if ($seg =~ /^(?:cd|pushd)(?:\s+(.*))?$/) {
+      my @words = split /\s+/, ($1 // "");
+      my @args;
+      while (defined(my $w = shift @words)) {
+        if ($w =~ /^\d*[<>]/) { shift @words if $w =~ /^\d*[<>]+$/; next }
+        push @args, $w unless $w =~ /^-./;
+      }
+      my $to = !@args ? $home
+        : $args[0] eq "-" ? $prev
+        : $path_in->($dir, $args[0]);
+      ($prev, $dir) = ($dir, $to) if defined $to;
       next;
     }
-    # `git`, any global options (-C dir, -c k=v, --no-pager), then the subcommand.
-    next unless $seg =~ /(?:^|\s)git((?:\s+-{1,2}[A-Za-z-]+(?:=\S+|\s+\S+)?)*)\s+(commit|push)(?=\s|$)/;
-    my ($opts, $sub) = ($1, $2);
+    # `git`, any global options (-C dir, -c k=v, --no-pager), the subcommand, its args.
+    next unless $seg =~ m{(?:^|[\s/])git((?:\s+-{1,2}[A-Za-z-]+(?:=\S+|\s+\S+)?)*)\s+(commit|push)(?=\s|$)(.*)};
+    my ($opts, $sub, $rest) = ($1, $2, $unq->($3));
     my $gdir = $dir;
-    $gdir = $path_in->($gdir, $1) while $opts =~ /-C\s+(\S+)/g;
-    my $main = ($sub eq "push" && $seg =~ /(\s|:)(main|master)(\s|$)/) ? 1 : 0;
+    $gdir = $path_in->($gdir, $1) // $gdir while $opts =~ /-C\s+(\S+)/g;
+    my $main = ($sub eq "push" && $rest =~ m{(?:\s|:|\+|refs/heads/)(?:main|master)(?=\s|$)}) ? 1 : 0;
     print "$sub\t$gdir\t$main\n";
   }
 ')
 
 while IFS=$'\t' read -r sub dir main; do
   [ -n "$sub" ] || continue
+  dir=$(cd "$dir" 2>/dev/null && pwd || printf "%s" "$dir")
   branch=$(git -C "$dir" branch --show-current 2>/dev/null)
   if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
     where=""

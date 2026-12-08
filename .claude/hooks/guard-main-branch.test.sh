@@ -64,8 +64,24 @@ check 0 "$main" "git -C \"$feat\" commit -m x"
 check 2 "$feat" "git --no-pager -C $main push origin feat/x"
 check 2 "$feat" "git -C \"$feat\" push origin main"
 
-# Not a repo (or not there): git itself fails, so nothing to guard.
+# A cd target we can't resolve keeps the current dir (fail safe, not open).
+check 2 "$main" "cd $main 2>/dev/null && git commit -m x"
+check 2 "$main" 'cd sub >/dev/null; git push origin feat/x'
+check 2 "$main" 'cd "$(git rev-parse --show-toplevel)" && git commit -m x'
+check 2 "$main" 'cd $REPO && git commit -m x'
+check 2 "$main" "cd \"$feat\" && cd - && git commit -m x"
+check 2 "$main" "git -C \$REPO commit -m x"
 check 0 "$feat" "cd $tmp/nowhere && git commit -m x"
+
+# Other shapes: pushd, if/then, a git path, quoted or ref-path push targets.
+check 0 "$main" "pushd \"$feat\" && git commit -m x"
+check 2 "$feat" "if cd $main; then git commit -m x; fi"
+check 2 "$main" '/usr/bin/git commit -m x'
+check 2 "$feat" 'git push origin "main"'
+check 2 "$feat" 'git push origin +main'
+check 2 "$feat" 'git push origin feat/x:refs/heads/main'
+mkdir -p "$feat/main"
+check 0 "$feat" 'git -C main push origin feat/x'
 
 if [ "$fails" -gt 0 ]; then
   echo "guard-main-branch: $fails failed"
