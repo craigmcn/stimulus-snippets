@@ -27,6 +27,7 @@ jobs:
       - run: yarn lint
       - run: yarn check:components
       - run: yarn test:run
+      - run: yarn test:hooks
 
   docs:
     runs-on: ubuntu-latest
