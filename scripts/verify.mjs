@@ -41,6 +41,7 @@ const checks = [
   ["lint", "yarn", ["lint"]],
   ["components", "yarn", ["check:components"]],
   ["tests", "yarn", ["test:run"]],
+  ["hooks", "yarn", ["test:hooks"]],
 ];
 
 const changed = changedFiles();
