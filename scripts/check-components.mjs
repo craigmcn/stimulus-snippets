@@ -105,7 +105,9 @@ export function checkComponents(root) {
   const categorized = categories.flatMap(({ slugs }) => slugs);
   for (const name of names) {
     const count = categorized.filter((slug) => slug === name).length;
-    if (categories.length && count === 0)
+    // A component with no row at all is already reported above.
+    const hasRow = rootReadme.includes(`| [${name}](components/${name}/)`);
+    if (categories.length && hasRow && count === 0)
       problems.push(
         `${name}: no row in a category of the root README.md Components section`,
       );
