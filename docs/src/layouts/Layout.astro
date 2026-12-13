@@ -120,10 +120,12 @@ const jsonLd = (
             <nav aria-label="Components">
               <p class="nav-label">Components</p>
               {
-                navGroups.map(({ name, items }) => (
+                navGroups.map(({ name, items }, index) => (
                   <div class="nav-group">
-                    <p class="nav-group-label">{name}</p>
-                    <ul>
+                    <p class="nav-group-label" id={`nav-group-${index}`}>
+                      {name}
+                    </p>
+                    <ul aria-labelledby={`nav-group-${index}`}>
                       {items.map(({ slug, name }) => (
                         <li>
                           <a
@@ -228,8 +230,10 @@ const jsonLd = (
           </div>
         </div>
       </aside>
-      <main class="content">
-        <slot />
+      <div class="content">
+        <main>
+          <slot />
+        </main>
         <footer class="site-footer">
           <p>
             Built by <a href="https://www.craigmcn.com">Craig McNaughton</a>.{' '}
@@ -237,7 +241,7 @@ const jsonLd = (
             Contributions welcome: see <a href={`${repo}/blob/main/CONTRIBUTING.md`}>CONTRIBUTING.md</a>.
           </p>
         </footer>
-      </main>
+      </div>
     </div>
     <script>
       function applyTheme(theme: string) {

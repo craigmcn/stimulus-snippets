@@ -2,13 +2,14 @@
 // of component categories: check-components and the docs site both read them.
 
 export function readmeCategories(readme) {
-  const start = readme.indexOf("\n## Components\n");
+  const lines = readme.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === "## Components");
   if (start === -1) return [];
-  const next = readme.indexOf("\n## ", start + 1);
-  const section = readme.slice(start, next === -1 ? undefined : next);
+  const end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
+  const section = lines.slice(start + 1, end === -1 ? undefined : end);
 
   const categories = [];
-  for (const line of section.split("\n")) {
+  for (const line of section) {
     const heading = line.match(/^### (.+)$/);
     if (heading) categories.push({ name: heading[1].trim(), slugs: [] });
     const row = line.match(/^\| \[[^\]]+\]\(components\/([^/)]+)\/\)/);

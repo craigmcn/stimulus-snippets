@@ -96,8 +96,28 @@ export function checkComponents(root) {
     }
   }
 
-  for (const { name, slugs } of readmeCategories(rootReadme)) {
-    if (!name) {
+  const categories = readmeCategories(rootReadme);
+  if (!categories.length) {
+    problems.push(
+      "root README.md has no `## Components` section with `### Category` tables",
+    );
+  }
+  const categorized = categories.flatMap(({ slugs }) => slugs);
+  for (const name of names) {
+    const count = categorized.filter((slug) => slug === name).length;
+    if (categories.length && count === 0)
+      problems.push(
+        `${name}: no row in a category of the root README.md Components section`,
+      );
+    if (count > 1)
+      problems.push(`${name}: listed in more than one README.md category`);
+  }
+  for (const { name, slugs } of categories) {
+    if (/\bTODO\b/.test(name)) {
+      problems.push(
+        `root README.md category "${name}": move its rows under a real category`,
+      );
+    } else if (!name) {
       for (const slug of slugs)
         problems.push(
           `${slug}: root README.md row must sit under a \`### Category\` heading`,

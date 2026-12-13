@@ -163,9 +163,15 @@ function addTableRow(root, name) {
   );
   if (last === -1)
     throw new Error("couldn't find the Components table in README.md");
+  // Its own TODO category makes check-components fail until the row is moved.
   lines.splice(
     last + 1,
     0,
+    "",
+    "### TODO: category",
+    "",
+    "| Component | Description |",
+    "| --- | --- |",
     `| [${name}](components/${name}/) | TODO: short description |`,
   );
   writeFileSync(path, lines.join("\n"));
@@ -191,7 +197,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`Created:\n${created.map((f) => `  ${f}`).join("\n")}`);
     console.log(
       "\nNext: write failing tests, implement, then replace every TODO." +
-        "\nThe README row was added to the last category: move it under the right `### ` heading." +
+        "\nMove its README row out of `### TODO: category` into the right category table." +
         "\n`yarn check:components` fails until the TODOs are gone.",
     );
   } catch (error) {

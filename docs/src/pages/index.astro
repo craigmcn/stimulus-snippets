@@ -6,7 +6,6 @@ import { descriptionParts } from '../utils/component.js';
 
 const groups = groupComponents(await getCollection('components'));
 const repo = 'https://github.com/craigmcn/stimulus-snippets';
-const groupId = (name: string) => `group-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 ---
 
 <Layout title="">
@@ -41,9 +40,9 @@ const groupId = (name: string) => `group-${name.toLowerCase().replace(/[^a-z0-9]
   </ul>
 
   {
-    groups.map(({ name, items }) => (
-      <section class="component-group" aria-labelledby={groupId(name)}>
-        <h2 class="section-label" id={groupId(name)}>
+    groups.map(({ name, items }, index) => (
+      <section class="component-group" aria-labelledby={`group-${index}`}>
+        <h2 class="section-label" id={`group-${index}`}>
           {name}
         </h2>
         <div class="component-grid">
