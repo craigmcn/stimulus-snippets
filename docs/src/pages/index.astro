@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import { getCollection } from 'astro:content';
 import { groupComponents } from '../utils/categories.js';
+import { descriptionParts } from '../utils/component.js';
 
 const groups = groupComponents(await getCollection('components'));
 const repo = 'https://github.com/craigmcn/stimulus-snippets';
@@ -49,7 +50,9 @@ const groupId = (name: string) => `group-${name.toLowerCase().replace(/[^a-z0-9]
           {items.map(({ slug, name, description }) => (
             <a href={`/${slug}`} class="component-card">
               <strong>{name}</strong>
-              <p>{description}</p>
+              <p>
+                {descriptionParts(description).map(({ code, text }) => (code ? <code>{text}</code> : text))}
+              </p>
             </a>
           ))}
         </div>

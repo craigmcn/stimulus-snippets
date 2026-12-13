@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { getCollection, render } from 'astro:content';
-import { parseComponent } from '../utils/component.js';
+import { parseComponent, plainDescription } from '../utils/component.js';
 
 export async function getStaticPaths() {
   const components = await getCollection('components');
@@ -16,7 +16,7 @@ const { Content } = await render(entry);
 const { slug, name, description } = parseComponent(entry);
 ---
 
-<Layout title={`${name} Controller`} description={description} currentSlug={slug}>
+<Layout title={`${name} Controller`} description={plainDescription(description)} currentSlug={slug}>
   <article class="prose">
     <Content />
   </article>
