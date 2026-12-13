@@ -8,7 +8,7 @@ Run `yarn new:component [name]` (kebab-case) to scaffold steps 1–5; then repla
 2. Add `[name]_controller.js` — the Stimulus controller.
 3. Add `[name]_controller.test.js`, including an "accessibility" describe block that runs `getA11yViolations` (from `test/axe.js`) against the documented usage example from the README — see existing controllers' test files for the pattern.
 4. Add `README.md` following the format below.
-5. Add a row to the Components table in the root `README.md`.
+5. Add a row to the Components table in the root `README.md`, under the `### ` category heading it belongs to (the docs site groups components by these headings).
 
 ## Controller guidelines
 

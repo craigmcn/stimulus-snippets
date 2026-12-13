@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readmeCategories } from "./readme-categories.mjs";
 
 const README_SECTIONS = ["Usage", "HTML", "API", "Accessibility"];
 
@@ -92,6 +93,17 @@ export function checkComponents(root) {
       problems.push(
         `${name}: root README.md lists it, but components/${name}/ doesn't exist`,
       );
+    }
+  }
+
+  for (const { name, slugs } of readmeCategories(rootReadme)) {
+    if (!name) {
+      for (const slug of slugs)
+        problems.push(
+          `${slug}: root README.md row must sit under a \`### Category\` heading`,
+        );
+    } else if (!slugs.length) {
+      problems.push(`root README.md category "${name}" has no components`);
     }
   }
 

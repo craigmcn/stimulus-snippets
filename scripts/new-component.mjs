@@ -191,6 +191,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`Created:\n${created.map((f) => `  ${f}`).join("\n")}`);
     console.log(
       "\nNext: write failing tests, implement, then replace every TODO." +
+        "\nThe README row was added to the last category: move it under the right `### ` heading." +
         "\n`yarn check:components` fails until the TODOs are gone.",
     );
   } catch (error) {
