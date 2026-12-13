@@ -1,9 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { getCollection } from 'astro:content';
-import { parseComponent } from '../utils/component.js';
+import { groupComponents } from '../utils/categories.js';
+import { descriptionParts } from '../utils/component.js';
 
-const items = (await getCollection('components')).map(parseComponent).sort((a, b) => a.name.localeCompare(b.name));
+const groups = groupComponents(await getCollection('components'));
+const repo = 'https://github.com/craigmcn/stimulus-snippets';
 ---
 
 <Layout title="">
@@ -16,15 +18,44 @@ const items = (await getCollection('components')).map(parseComponent).sort((a, b
     </p>
   </div>
 
-  <p class="section-label">Components</p>
-  <div class="component-grid">
-    {
-      items.map(({ slug, name, description }) => (
-        <a href={`/${slug}`} class="component-card">
-          <strong>{name}</strong>
-          <p>{description}</p>
-        </a>
-      ))
-    }
-  </div>
+  <ul class="features" aria-label="What you get">
+    <li>
+      <strong>Tested</strong>
+      <p>
+        Every controller ships with a Vitest suite, run in <a href={`${repo}/actions`}>CI</a> on
+        every change.
+      </p>
+    </li>
+    <li>
+      <strong>Accessible</strong>
+      <p>
+        ARIA and keyboard support where the pattern needs them, documented in each controller's
+        Accessibility section. Each usage example passes an automated axe-core check.
+      </p>
+    </li>
+    <li>
+      <strong>No dependencies</strong>
+      <p>Just <code>@hotwired/stimulus</code>. No CSS: state goes in <code>data-*</code> attributes for you to style.</p>
+    </li>
+  </ul>
+
+  {
+    groups.map(({ name, items }, index) => (
+      <section class="component-group" aria-labelledby={`group-${index}`}>
+        <h2 class="section-label" id={`group-${index}`}>
+          {name}
+        </h2>
+        <div class="component-grid">
+          {items.map(({ slug, name, description }) => (
+            <a href={`/${slug}`} class="component-card">
+              <strong>{name}</strong>
+              <p>
+                {descriptionParts(description).map(({ code, text }) => (code ? <code>{text}</code> : text))}
+              </p>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))
+  }
 </Layout>

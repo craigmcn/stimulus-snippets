@@ -13,7 +13,7 @@ yarn format          # Prettier write
 yarn format:check    # Prettier check (pre-commit + CI)
 yarn lint            # ESLint v9 flat config (pre-commit + CI)
 yarn test:run        # Vitest single run (pre-commit + CI); `yarn test` for watch mode
-yarn check:components   # every component has its files, README sections, a11y test, table row (pre-commit + CI)
+yarn check:components   # every component has its files, README sections, a11y test, table row under a category (pre-commit + CI)
 yarn test:hooks      # guard-main-branch.sh cases, against throwaway repos (CI)
 yarn new:component <name>   # scaffold a component; fill in its TODOs
 yarn verify          # all of the above plus the docs build when its inputs changed; pass/fail per check

@@ -15,10 +15,10 @@ function git(...args) {
   return result.status === 0 ? result.stdout : "";
 }
 
-// What the Astro build reads (its source, every component README) and the
-// Node version CI builds it with.
+// What the Astro build reads (its source, every README, the category parser)
+// and the Node version CI builds it with.
 const DOCS_INPUTS =
-  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^components\/[^/]+\/README\.md$|^\.node-version$/;
+  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^(components\/[^/]+\/)?README\.md$|^scripts\/readme-categories\.mjs$|^\.node-version$/;
 
 // Files changed vs main: committed, staged, unstaged and untracked. -z keeps
 // paths unquoted, and --no-renames lists both sides of a rename.

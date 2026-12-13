@@ -1,15 +1,14 @@
 ---
 import { getCollection } from 'astro:content';
-import { parseComponent } from '../utils/component.js';
+import { groupComponents } from '../utils/categories.js';
 import '../styles/global.css';
 
 const { title, description = 'Copy-pasteable Stimulus JS controllers for Ruby on Rails.', currentSlug } =
   Astro.props;
 
-const allComponents = await getCollection('components');
-const navItems = allComponents
-  .map(parseComponent)
-  .sort((a, b) => a.name.localeCompare(b.name));
+const navGroups = groupComponents(await getCollection('components'));
+const repo = 'https://github.com/craigmcn/stimulus-snippets';
+const author = { '@type': 'Person', name: 'Craig McNaughton', url: 'https://www.craigmcn.com' };
 
 const siteUrl = Astro.site?.origin ?? 'https://stimulus-snippets.dev';
 const pageUrl = new URL(Astro.url.pathname, siteUrl).href;
@@ -29,6 +28,7 @@ const jsonLd = (
           name: 'stimulus-snippets',
           url: siteUrl,
         },
+        author,
       })
     : JSON.stringify({
         '@context': 'https://schema.org',
@@ -36,6 +36,8 @@ const jsonLd = (
         name: 'stimulus-snippets',
         description,
         url: siteUrl,
+        author,
+        license: 'https://opensource.org/licenses/MIT',
       })
 ).replace(/</g, '\\u003c');
 ---
@@ -117,21 +119,28 @@ const jsonLd = (
             </nav>
             <nav aria-label="Components">
               <p class="nav-label">Components</p>
-              <ul>
-                {
-                  navItems.map(({ slug, name }) => (
-                    <li>
-                      <a
-                        href={`/${slug}`}
-                        class:list={['nav-link', { active: slug === currentSlug }]}
-                        aria-current={slug === currentSlug ? 'page' : undefined}
-                      >
-                        {name}
-                      </a>
-                    </li>
-                  ))
-                }
-              </ul>
+              {
+                navGroups.map(({ name, items }, index) => (
+                  <div class="nav-group">
+                    <p class="nav-group-label" id={`nav-group-${index}`}>
+                      {name}
+                    </p>
+                    <ul aria-labelledby={`nav-group-${index}`}>
+                      {items.map(({ slug, name }) => (
+                        <li>
+                          <a
+                            href={`/${slug}`}
+                            class:list={['nav-link', { active: slug === currentSlug }]}
+                            aria-current={slug === currentSlug ? 'page' : undefined}
+                          >
+                            {name}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))
+              }
             </nav>
             <nav aria-label="More">
               <ul>
@@ -148,7 +157,7 @@ const jsonLd = (
             </nav>
             <div class="sidebar-footer">
               <a
-                href="https://github.com/craigmcn/stimulus-snippets"
+                href={repo}
                 class="github-link"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -221,9 +230,18 @@ const jsonLd = (
           </div>
         </div>
       </aside>
-      <main class="content">
-        <slot />
-      </main>
+      <div class="content">
+        <main>
+          <slot />
+        </main>
+        <footer class="site-footer">
+          <p>
+            Built by <a href="https://www.craigmcn.com">Craig McNaughton</a>.{' '}
+            Released under the <a href={`${repo}/blob/main/LICENSE`}>MIT license</a>.{' '}
+            Contributions welcome: see <a href={`${repo}/blob/main/CONTRIBUTING.md`}>CONTRIBUTING.md</a>.
+          </p>
+        </footer>
+      </div>
     </div>
     <script>
       function applyTheme(theme: string) {

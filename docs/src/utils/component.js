@@ -10,3 +10,20 @@ export function parseComponent(entry) {
       .find((l) => l && !l.startsWith("#")) ?? "";
   return { slug, name, description };
 }
+
+// Descriptions are Markdown; split out `code` spans so pages render them as
+// <code> without set:html, keeping README text escaped.
+export function descriptionParts(description) {
+  return description
+    .split(/(`[^`]+`)/)
+    .filter(Boolean)
+    .map((part) =>
+      part.startsWith("`") && part.endsWith("`")
+        ? { code: true, text: part.slice(1, -1) }
+        : { code: false, text: part },
+    );
+}
+
+export function plainDescription(description) {
+  return description.replace(/`([^`]+)`/g, "$1");
+}
