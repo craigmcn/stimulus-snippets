@@ -35,7 +35,7 @@ From the background notes, in the order they matter here:
 
 Each phase is one small PR, so it can be measured and reverted on its own.
 
-**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done (PR #55): `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below). Phase 6 done (PR #56): `ecosystem-check` agent and the worktree rule. Next: build #41 on the new setup and start section 5's measurement; section 4 after that.
+**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done (PR #55): `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below). Phase 6 done (PR #56): `ecosystem-check` agent and the worktree rule. #41 built on the new setup (PR #57); section 5 first scoring done 2026-12-15. Next: `gt review` (local qwen3.5:9b) compared with the Claude review, then section 4a (trim `active_projects.md`).
 
 ### Phase 0: baseline
 
@@ -117,19 +117,83 @@ The "Adding a component" checklist then gets checked on every commit, and Claude
 
 ### Artifact chain (kept light)
 
-For snippet work the chain is: **issue** (intent and spec) → **plan-mode approval** → **PR** (diff plus the `verify` result) → **review record** (copilot-review-triage replies). Don't add separate spec files for S or M snippets. The full intent → spec → plan → diff → review chain is too heavy for work this small.
+For snippet work the chain is: **issue** (intent and spec) → **plan-mode approval** → **PR** (diff plus the `verify` result) → **review record** (the reviewer's findings and Craig's verdict on each, before any fix). Don't add separate spec files for S or M snippets. The full intent → spec → plan → diff → review chain is too heavy for work this small.
 
 ## 4. Global changes (roll out after the pilot)
 
 Apply these in `~/.claude/` only after phases 1–5 show results here:
 
-1. **Trim `active_projects.md`** to the stack standard and the exceptions. Move the port table, the decided-history sections (Font Awesome, Actions, Netlify) and the Projects table into a file that's read on demand, with a one-line pointer.
+1. **Trim `active_projects.md`** from 21 KB to about 5 KB. The detailed plan is in section 4a below.
 2. **Convert `~/.claude/commands/` to skills**, and retire `review-pr` in favor of `/code-review`.
 3. **Fix `checkpoint`** so it writes dated narrative to `docs/HISTORY.md` and updates only current-state facts in CLAUDE.md, matching the global hygiene rule.
 4. **Cut skill overlap.** Disable the Cloudflare skills except in Cloudflare-deployed repos. Keep one of `grilling`, `grill-with-docs` and `superpowers:brainstorming`.
 5. **Move the global branch rule into a user-level PreToolUse hook**, the same hook as Phase 3, so every repo gets it.
 6. **Schedule a monthly instructions review** (`/schedule`): list instruction sizes, stale lines and unused skills, and propose deletions. Don't apply anything automatically.
 
+## 4a. Plan: trimming `active_projects.md`
+
+Measured 2026-12-15. `~/.claude/CLAUDE.md` imports it with `@active_projects.md`, so all 21,141 bytes (about 5k tokens) load in every session in every repo. That's three quarters of this repo's always-loaded text. Most of it applies only to one repo, or to one kind of task.
+
+**Where each section goes** (sizes in bytes):
+
+| Section                              |  Size | Goes to                                                                                                                                      |
+| ------------------------------------ | ----: | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repo lists (3 groups)                | 3,176 | **Stays**, cut to one line per repo (name and what it is). Status notes ("feature complete", PR numbers) go.                                 |
+| Standard stack table and exceptions  | 4,138 | **Stays**, tightened. The layer table is what Claude needs in any React/TS repo. Exceptions also go into each excepted repo's own CLAUDE.md. |
+| Commit and branch prefix types       |   908 | **Stays**, as one line listing the types.                                                                                                    |
+| Dev server ports                     | 1,292 | `~/.claude/reference/ports.md`. Each repo's port is already in its Vite config. The table is needed only to pick a port for a new repo.      |
+| Font Awesome decision                | 1,854 | Path-scoped rule: icon files and `package.json`.                                                                                             |
+| GitHub Actions decision              | 1,396 | Path-scoped rule: `.github/workflows/**` and `.github/dependabot.yml`.                                                                       |
+| Netlify security headers             | 2,687 | Path-scoped rule: `netlify.toml` and `index.html`.                                                                                           |
+| Repo metadata (description, website) |   916 | A `new-repo` skill: the setup checklist (stack, ruleset, CODEOWNERS, metadata, Netlify proxy rule, `gh-meta.sh`, port).                      |
+| CLAUDE.md hygiene (HISTORY.md split) | 1,427 | The `checkpoint` skill, which section 4 item 3 rewrites anyway.                                                                              |
+| Open TODOs / GitHub Projects table   | 2,754 | `~/.claude/reference/projects.md`. Most of it is the history of the July migration. Each repo's CLAUDE.md can name its own board.            |
+| pnpm decision                        |   569 | `~/.claude/reference/decisions.md`, with the other one-off "considered and rejected" notes.                                                  |
+
+The trimmed file ends with a short index: one line per reference file, saying when to read it ("picking a port for a new repo: read `reference/ports.md`").
+
+**Things to check first:**
+
+- **User-level path rules.** Repo-level `.claude/rules/` with `paths:` works here (Phase 2). Check that `~/.claude/rules/` with `paths:` also loads in any repo before relying on it. If it doesn't, those three sections become reference files with index lines instead.
+- **Stale entries to fix while moving:** the sappers and wordwright port clashes, and repos missing from the lists.
+
+**Rollout.** One change in `~/.claude/` (not a git repo, so back up the current file first). Repo-level additions (exceptions, project board) go into each repo's next PR, not a sweep of PRs.
+
+**Measure.** Before and after: bytes loaded at startup in this repo and in one React repo. Then run the Phase 5 style test: fresh headless sessions given tasks that need moved facts ("add an icon in colours", "pick a port for a new repo", "add a CSP directive in queen-bee", "edit the CI workflow in order"). Each must find the right rule or reference file without being told. Restore a section to the main file if a session misses it.
+
 ## 5. Measuring and reviewing
 
 After 2–3 snippet PRs on the new setup, compare against Phase 0: always-loaded tokens, permission prompts per PR, review rounds, and issues found after "done". Keep what helped and revert what didn't, then record the result here. Re-check the setup when the model changes. The notes expect it to need rebuilding as models change.
+
+### First scoring (2026-12-15): #57 and #67
+
+Only two controller PRs exist on the new setup: #57 (`cooldown`, a new controller) and #67 (a rewrite of `unsaved-changes` for #60). #68 (hook) and #69 (docs site) aren't controller work, so they're left out. Two PRs is too few to call a trend; treat this as a first reading.
+
+| Measure                                      | Baseline (per PR) |                                                 #57 |                                                                                   #67 |
+| -------------------------------------------- | ----------------: | --------------------------------------------------: | ------------------------------------------------------------------------------------: |
+| Commits                                      |               3.0 |                                                   4 |                                                                                     2 |
+| Fix commits after the first push             |      about 2 of 3 |                          3 (1 code fix, 2 doc-only) |                                                                  1 (tests and README) |
+| Copilot inline comments                      |               2.3 |                            none (no Copilot review) |                                                              none (no Copilot review) |
+| Review found a real bug or doc gap           |          10 of 11 | yes: a moved element stayed `aria-disabled` forever | yes: the disconnect test detached the form first, so it passed with a leaked listener |
+| Problems found in the controller after merge |                 — |                                                none |                                                                                  none |
+| PR open to merge                             |                 — |                                              43 min |                                                                                13 min |
+
+**What changed.**
+
+- **Fewer fix rounds, and the fixes came before merge, from Claude's own checks.** #57's three follow-up commits were one review fix plus two doc corrections from browser checks, all in the PR's first 35 minutes. #67 needed one round. The baseline's fixes mostly came from Copilot comments after the PR was up.
+- **The browser-check rule worked.** Both PRs checked behavior jsdom can't show in headless Chrome against real Turbo before merge, and #57's check narrowed a README claim that the tests passed. In the baseline that kind of gap reached Copilot or a later issue.
+- **Review still finds something every time** (2 of 2, against 10 of 11). Self-review catches the bugs; the setup hasn't removed the need for it.
+- **A path-scoped rule taught a wrong lesson.** `.claude/rules/components.md` said a `queueMicrotask` `defaultPrevented` check sees every listener on a submit. The browser check during #57 showed that's true only for scripted submits (#58, fixed in #59), and the same mistake was the root cause of #60. Rules copied from history load automatically, so a wrong one spreads; correct a rule as soon as a browser check contradicts it.
+- **Always-loaded text** is 28.7 KB (about 7k tokens), against 82.3 KB before Phase 1. Repo CLAUDE.md grew from 4.1 to 5.8 KB with the decision rules and hook notes; `active_projects.md` grew from 19.2 to 21.1 KB and is now three quarters of the total, which section 4 item 1 addresses.
+
+**Not measured:** permission prompts per PR (no counts were kept) and time spent, since there's no baseline for either.
+
+**Reviewer change.** Copilot is no longer used as a reviewer. Review now happens in the session with `superpowers:requesting-code-review` once a PR is ready, but that skill applies its fixes straight away. From now on the reviewer's findings are shown to Craig first, and fixes are applied only after he approves them. **Local review first, if it's good enough.** Craig prefers local resources where they do the job. A `qwen3.5:9b` review through Ollama (`gt review`, not built yet) runs alongside `superpowers:requesting-code-review` on the next three controller PRs, and both sets of findings go through the same triage. For each PR, record each reviewer's real findings, false positives, and what only one of them caught. Then decide:
+
+- **Local review caught the real bugs the Claude review did, with tolerable noise:** `gt review` becomes the default reviewer. The Claude review then runs only for large or Turbo- and browser-dependent changes, or when Craig asks for it.
+- **It caught some but missed real bugs:** keep both, local review first as a cheap pre-pass.
+- **It found nothing the Claude review missed, and missed bugs itself:** drop it, or try a larger local model.
+
+The baseline's bugs came mostly from browser behavior and repo conventions, so the comparison should note which kind each finding is. A 9B model with only the diff and the rules file may do well on conventions and poorly on Turbo behavior.
+
+**Next scoring:** after the next 2–3 controller PRs from #48, to include the triage-first review and the qwen review.
