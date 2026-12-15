@@ -43,7 +43,7 @@ Start with `yarn new:component <name>`. [CONTRIBUTING.md](CONTRIBUTING.md) is th
 - **New snippet idea or issue:** assess it against the criteria in `docs/planning/issue-assessment-2026-11.md` §1 and the [well-covered-elsewhere guide](docs/src/content/guides/well-covered-elsewhere.md) before building. Delegate the research for criteria 3 and 4 to the `ecosystem-check` agent, pasting it the issue text; whether a package is mature enough to skip building stays your call. Ask only if it fails a criterion but still looks worth doing.
 - **Several independent snippets at once** (an assessment batch): one worktree and PR per snippet, each started with `claude -w <snippet>` in its own terminal (lands in the gitignored `.claude/worktrees/`). Run `yarn install` there first: without it the pre-commit hook silently doesn't run. A single fix or snippet stays in the main checkout.
 - **Behavior jsdom can't show** (`<dialog>` `showModal`, `DataTransfer`, layout, Turbo events): check it in Turbo's source or a real browser before calling it done. Don't infer it from passing tests.
-- **PR has a Copilot review:** run the `copilot-review-triage` skill.
+- **PR ready for review:** run `superpowers:requesting-code-review`, but list its findings with your verdict on each and wait for Craig's go-ahead before fixing anything. Copilot is no longer a reviewer.
 - **Controller PR merged:** in the same turn, offer to add its demo to `stimulus-snippets-demo` (below). Don't wait to be asked.
 - **Checkpoint:** dated write-ups go to `docs/HISTORY.md`. Update this file only when a current-state fact changes.
 
