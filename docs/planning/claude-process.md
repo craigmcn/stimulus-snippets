@@ -35,7 +35,7 @@ From the background notes, in the order they matter here:
 
 Each phase is one small PR, so it can be measured and reverted on its own.
 
-**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done (PR #55): `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below). Phase 6 done (PR #56): `ecosystem-check` agent and the worktree rule. #41 built on the new setup (PR #57); section 5 first scoring done 2026-12-15. Next: `gt review` (local qwen3.5:9b) compared with the Claude review, then section 4a (trim `active_projects.md`).
+**Status:** Phases 0–1 done (PR #51). Phase 2 done (PR #52). Phase 3 done (PR #53). Phase 4 done (PR #54). Phase 5 done (PR #55): `verify` and the `screenshot-mobile` move shipped; `new-snippet` dropped after a baseline showed no gap (below). Phase 6 done (PR #56): `ecosystem-check` agent and the worktree rule. #41 built on the new setup (PR #57); section 5 first scoring done 2026-12-15. Local review (`gt review`) tested and dropped for now (section 5). Next: section 4a (trim `active_projects.md`).
 
 ### Phase 0: baseline
 
@@ -194,6 +194,15 @@ Only two controller PRs exist on the new setup: #57 (`cooldown`, a new controlle
 - **It caught some but missed real bugs:** keep both, local review first as a cheap pre-pass.
 - **It found nothing the Claude review missed, and missed bugs itself:** drop it, or try a larger local model.
 
-The baseline's bugs came mostly from browser behavior and repo conventions, so the comparison should note which kind each finding is. A 9B model with only the diff and the rules file may do well on conventions and poorly on Turbo behavior.
+**Result (2026-12-16): local review dropped for now.** `gt review` (`~/bin/git-pr-review`) was built and tested before any live PR, on #67's first push (`1316774...55e23d8`), where the answer is known: the Claude review found a disconnect test that passed with a leaked listener, because it detached the form first. Each model got the diff with new-file line numbers, `CONTRIBUTING.md` and the matching `.claude/rules` file (about 14k prompt tokens), and was asked for JSON findings.
 
-**Next scoring:** after the next 2–3 controller PRs from #48, to include the triage-first review and the qwen review.
+| Model                      |                                                  Time | Found the real bug | False findings                                                                                               |
+| -------------------------- | ----------------------------------------------------: | ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `qwen3.5:9b`, thinking off | 46 min; free memory 7–9%, swap about 30 GB throughout | no                 | 3, all from one wrong premise: that Turbo fires `turbo:submit-start` for a submit another listener cancelled |
+| `qwen2.5-coder:7b`         |                                               2.6 min | no                 | 1: quoted the listener rule, said the code followed it, then suggested breaking it                           |
+
+`qwen3.5:9b` with thinking on wasn't run on the diff: a five-word reply timed out after 4 minutes. On a 16 GB M1 Pro the model that runs fast can't apply the repo's rules, and the larger one is too slow and still wrong, so the Claude review stays, findings first. The local models keep commit messages (`gt c`) and PR descriptions (`gt pr`), where a miss costs little.
+
+Setup notes, in case this is retried: Homebrew's Ollama 0.40.16 runs `qwen3.5` on its MLX runner without structured-output support ("xgrammar library not found"), so the script asks for JSON in the prompt instead of passing a schema. It unloads the model as soon as a review ends (`keep_alive: 0`), since a resident 9B model pushes this machine into swap. **Retry** on a machine with more memory, or when a small model is released that's built for code review; rerun the same #67 test first, and adopt it only if it finds the leaked-listener test.
+
+**Next scoring:** after the next 2–3 controller PRs from #48, to include the triage-first review.
