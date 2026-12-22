@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkDocsBuild } from "./check-docs-build.mjs";
 
@@ -13,6 +14,7 @@ const SEARCH = [
   '<script type="module" src="/pagefind/pagefind-component-ui.js"></script>',
   "<pagefind-modal-trigger></pagefind-modal-trigger>",
   "<pagefind-modal></pagefind-modal>",
+  '<script type="module">move("[data-pagefind-announcer]")</script>',
 ].join("");
 const SEARCH_FILES = [
   "pagefind-component-ui.js",
@@ -41,6 +43,12 @@ const writeIndex = (page_count) =>
     JSON.stringify({ languages: { en: { page_count } } }),
   );
 
+const writeFragment = (url, content) =>
+  write(
+    "docs/dist/pagefind/fragment/en_1.pf_fragment",
+    gzipSync(`pagefind_dcd${JSON.stringify({ url, content })}`),
+  );
+
 // The smallest built site that passes, with one component and one guide.
 function buildSite(extra) {
   write("components/foo/foo_controller.js", SOURCE);
@@ -49,6 +57,11 @@ function buildSite(extra) {
   write("docs/dist/index.html", `<h1>Home</h1>${SEARCH}`);
   write("docs/dist/all/index.html", SEARCH);
   for (const file of SEARCH_FILES) write(`docs/dist/pagefind/${file}`, "x");
+  write(
+    "docs/dist/pagefind/pagefind-component-ui.js",
+    'el.setAttribute("data-pagefind-announcer", "")',
+  );
+  writeFragment("/foo/", "Foo. Does foo.");
   writeIndex(2);
   write("docs/dist/foo.md", fooMarkdown(extra));
   write("docs/dist/guides/intro.md", "# Intro\n");
@@ -122,7 +135,8 @@ describe("checkDocsBuild", () => {
   it.each([
     ["button", "<pagefind-modal-trigger></pagefind-modal-trigger>"],
     ["dialog", "<pagefind-modal></pagefind-modal>"],
-    ["script", /<script.*?<\/script>/],
+    ["script", /<script type="module" src.*?<\/script>/],
+    ["announcer script", /<script type="module">.*?<\/script>/],
     ["stylesheet", /<link[^>]*>/],
   ])("reports a page with no search %s", (part, markup) => {
     buildSite();
@@ -136,6 +150,39 @@ describe("checkDocsBuild", () => {
     buildSite();
     rmSync(join(root, "docs/dist/pagefind", file));
     expect(checkDocsBuild(root).problems).toHaveLength(1);
+  });
+
+  it("accepts the announcer script in a bundled file", () => {
+    buildSite();
+    const bundled = '<script type="module" src="/_astro/a.js"></script>';
+    write(
+      "docs/dist/all/index.html",
+      SEARCH.replace(/<script type="module">.*?<\/script>/, bundled),
+    );
+    write("docs/dist/_astro/a.js", 'move("[data-pagefind-announcer]")');
+    expect(checkDocsBuild(root).problems).toEqual([]);
+  });
+
+  it("reports a Pagefind release that renames its announcer", () => {
+    buildSite();
+    write("docs/dist/pagefind/pagefind-component-ui.js", "renamed");
+    expect(checkDocsBuild(root).problems).toEqual([
+      "pagefind-component-ui.js: no data-pagefind-announcer, so search results may go unannounced",
+    ]);
+  });
+
+  it("reports code samples in a component's search text", () => {
+    buildSite();
+    writeFragment("/foo/", "Usage. application.register('foo', Foo)");
+    expect(checkDocsBuild(root).problems).toEqual([
+      "search index: /foo/ includes its code samples",
+    ]);
+  });
+
+  it("allows a guide to mention application.register in prose", () => {
+    buildSite();
+    writeFragment("/guides/intro/", "Call application.register() once.");
+    expect(checkDocsBuild(root).problems).toEqual([]);
   });
 
   it.each(["{ not json", "{}"])(

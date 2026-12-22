@@ -133,7 +133,9 @@ a:hover {
 }
 
 /* Search. Pagefind sets its defaults on :root, so overriding on body wins
-   whatever order the stylesheets load in, and follows the theme toggle. */
+   whatever order the stylesheets load in, and follows the theme toggle.
+   Hover and skeleton also sit behind selected results: darker greys there
+   drop highlighted text below 4.5:1 contrast. */
 
 body {
   --pf-font: var(--font-sans);
@@ -144,9 +146,9 @@ body {
   --pf-border: var(--border);
   --pf-border-focus: var(--link);
   --pf-outline-focus: var(--link);
-  --pf-hover: var(--card-hover);
+  --pf-hover: var(--sidebar-bg);
   --pf-mark: var(--link);
-  --pf-skeleton: var(--border);
+  --pf-skeleton: var(--sidebar-bg);
   --pf-skeleton-shine: var(--card-hover);
 }
 

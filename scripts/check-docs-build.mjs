@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 const SITE_URL = "https://stimulus-snippets.dev";
 // Inline `](url)` and reference-style `[label]: url` links.
@@ -37,6 +38,9 @@ const SEARCH_FILES = [
   ["index/", /^index\/.+\.pf_index$/],
   ["fragment/", /^fragment\/.+\.pf_fragment$/],
 ];
+
+// Layout.astro moves this element of Pagefind's; without it results are silent.
+const ANNOUNCER = "data-pagefind-announcer";
 
 const hasAlternate = (html, path) =>
   (html.match(/<link [^>]*>/g) ?? []).some(
@@ -142,6 +146,26 @@ export function checkDocsBuild(root) {
     if (!searchFiles.some((file) => pattern.test(file)))
       problems.push(`pagefind/${name}: missing from docs/dist`);
   }
+  if (
+    isFile("pagefind/pagefind-component-ui.js") &&
+    !read("pagefind/pagefind-component-ui.js").includes(ANNOUNCER)
+  )
+    problems.push(
+      `pagefind-component-ui.js: no ${ANNOUNCER}, so search results may go unannounced`,
+    );
+  // Every component README registers its controller in a code sample. Guides
+  // may name the call in prose, so they're skipped.
+  for (const file of searchFiles.filter((f) => f.endsWith(".pf_fragment"))) {
+    const text = gunzipSync(
+      readFileSync(join(dist, "pagefind", file)),
+    ).toString();
+    const { url, content } = JSON.parse(text.slice(text.indexOf("{")));
+    if (
+      !url.startsWith("/guides/") &&
+      content.includes("application.register(")
+    )
+      problems.push(`search index: ${url} includes its code samples`);
+  }
   const entry = read("pagefind/pagefind-entry.json");
   if (entry) {
     try {
@@ -172,6 +196,14 @@ export function checkDocsBuild(root) {
     for (const [part, pattern] of SEARCH_MARKUP) {
       if (!pattern.test(html)) problems.push(`${page}: no search ${part}`);
     }
+    // Astro inlines small scripts and bundles larger ones, so look in both.
+    const bundled = [...html.matchAll(/src="\/(_astro\/[^"]+\.js)"/g)];
+    if (
+      ![html, ...bundled.map(([, path]) => read(path))]
+        .join()
+        .includes(ANNOUNCER)
+    )
+      problems.push(`${page}: no search announcer script`);
   }
 
   const llms = read("llms.txt");
