@@ -8,22 +8,35 @@ import { checkDocsBuild } from "./check-docs-build.mjs";
 const SITE = "https://stimulus-snippets.dev";
 const SOURCE = "export default class extends Controller {}\n";
 
+const SEARCH =
+  "<pagefind-modal-trigger></pagefind-modal-trigger><pagefind-modal></pagefind-modal>";
+
 let root;
 const write = (path, text) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
 };
 const page = (md) =>
-  `<link rel="alternate" type="text/markdown" href="/${md}"><a href="/${md}">View</a>`;
+  `<link rel="alternate" type="text/markdown" href="/${md}"><a href="/${md}">View</a>${SEARCH}`;
 const fooMarkdown = (extra = "") =>
   `# Foo\n\n${extra}\n\n\`\`\`js\n${SOURCE}\`\`\`\n`;
+
+const writeIndex = (page_count) =>
+  write(
+    "docs/dist/pagefind/pagefind-entry.json",
+    JSON.stringify({ languages: { en: { page_count } } }),
+  );
 
 // The smallest built site that passes, with one component and one guide.
 function buildSite(extra) {
   write("components/foo/foo_controller.js", SOURCE);
   write("docs/src/content/guides/intro.md", "# Intro\n");
-  write("docs/dist/404.html", '<a href="/">Page not found</a>');
-  write("docs/dist/index.html", "<h1>Home</h1>");
+  write("docs/dist/404.html", `<a href="/">Page not found</a>${SEARCH}`);
+  write("docs/dist/index.html", `<h1>Home</h1>${SEARCH}`);
+  write("docs/dist/all/index.html", SEARCH);
+  write("docs/dist/pagefind/pagefind-component-ui.js", "");
+  write("docs/dist/pagefind/pagefind-component-ui.css", "");
+  writeIndex(2);
   write("docs/dist/foo.md", fooMarkdown(extra));
   write("docs/dist/guides/intro.md", "# Intro\n");
   write("docs/dist/foo/index.html", page("foo.md"));
@@ -75,6 +88,30 @@ describe("checkDocsBuild", () => {
     const { problems } = checkDocsBuild(root);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/^components\.json: not valid JSON/);
+  });
+
+  it("reports a missing search index", () => {
+    buildSite();
+    rmSync(join(root, "docs/dist/pagefind"), { recursive: true });
+    expect(checkDocsBuild(root).problems).toContain(
+      "pagefind/pagefind-entry.json: missing from docs/dist",
+    );
+  });
+
+  it("reports pages indexed twice or left out", () => {
+    buildSite();
+    writeIndex(3);
+    expect(checkDocsBuild(root).problems).toEqual([
+      "search index: has 3 pages, expected 2 (one per component and guide)",
+    ]);
+  });
+
+  it("reports a page with no search button", () => {
+    buildSite();
+    write("docs/dist/all/index.html", "<h1>All</h1>");
+    expect(checkDocsBuild(root).problems).toEqual([
+      "all/index.html: no search button",
+    ]);
   });
 
   it("reports a missing Markdown page once", () => {

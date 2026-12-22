@@ -57,6 +57,9 @@ const jsonLd = (
     <title>{pageTitle}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {markdownPath && <link rel="alternate" type="text/markdown" href={markdownPath} />}
+    <!-- Made by Pagefind after the Astro build, so neither file exists in dev -->
+    <link rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
+    <script is:inline type="module" src="/pagefind/pagefind-component-ui.js"></script>
     <!-- Open Graph -->
     <meta property="og:type" content={currentSlug ? 'article' : 'website'} />
     <meta property="og:site_name" content="stimulus-snippets" />
@@ -99,6 +102,9 @@ const jsonLd = (
                 <line x1="3" y1="18" x2="21" y2="18"></line>
               </svg>
             </button>
+          </div>
+          <div class="sidebar-search">
+            <pagefind-modal-trigger placeholder="Search"></pagefind-modal-trigger>
           </div>
           <div class="sidebar-nav" id="sidebar-nav">
             <nav aria-label="Guides">
@@ -250,6 +256,7 @@ const jsonLd = (
         </footer>
       </div>
     </div>
+    <pagefind-modal></pagefind-modal>
     <script>
       function applyTheme(theme: string) {
         if (theme === 'system') {

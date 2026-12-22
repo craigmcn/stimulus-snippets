@@ -22,7 +22,7 @@ const markdownPath = `/guides/${slug}.md`;
 
 <Layout title={name} description={description} currentSlug={`guides/${slug}`} markdownPath={markdownPath}>
   <MarkdownActions path={markdownPath} />
-  <article class="prose">
+  <article class="prose" data-pagefind-body>
     <Content />
   </article>
 </Layout>

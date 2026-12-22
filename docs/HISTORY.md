@@ -232,3 +232,12 @@ First of three PRs making the site a fuller docs platform ([design](planning/doc
 - **Indexes.** `llms.txt` now links the `.md` files and lists the guides, which it had left out. `llms-full.txt` and `components.json` are new.
 - **Copy as Markdown.** The button hands `ClipboardItem` a pending fetch, because Safari rejects a clipboard write made after an `await`. Checked in Chrome only: mouse, keyboard, a failed request, a 404 and a denied clipboard.
 - **`check-docs-build.mjs`** checks the built site in CI and `yarn verify`. `verify` also rebuilds the docs for controller changes now, since the site includes their source.
+
+## 2026-12-22: docs search
+
+Second of the three docs platform PRs ([plan](planning/docs-search-plan.md)).
+
+- **Pagefind, built after Astro.** No server or outside service, and Cloudflare's build command didn't change. Its own dialog was used rather than a custom one, since focus handling, arrow keys and result announcements come with it.
+- **What's indexed:** the 25 component and guide articles. `/all` is left out because it repeats every component; `check-docs-build` fails if the count is off.
+- **Code blocks are excluded.** Pagefind falls back to shorter matches when a word isn't found, so "phone" returned 8 pages for `<p>` and "postgres" 5 for `for="post_title"`. Both now return nothing. Attribute names are still found through the API tables. A nonsense word can still match a single letter ("zzzqqq" finds "Z").
+- **Checked in Chrome:** click, touch, Enter and Ctrl/Cmd+K to open; arrow keys and Enter to follow a result; Escape returns focus to the button; result counts and "No results" are announced; axe clean with the dialog open in light and dark at 375px.

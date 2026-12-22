@@ -117,6 +117,32 @@ export function checkDocsBuild(root) {
   if (/type="text\/markdown"/.test(read("index.html")))
     problems.push("index.html: links to a Markdown version it doesn't have");
 
+  for (const file of ["component-ui.js", "component-ui.css"])
+    if (!isFile(`pagefind/pagefind-${file}`))
+      problems.push(`pagefind/pagefind-${file}: missing from docs/dist`);
+  const entry = read("pagefind/pagefind-entry.json");
+  if (entry) {
+    // /all repeats every component, so indexing it would double each result.
+    const count = Object.values(JSON.parse(entry).languages).reduce(
+      (total, { page_count }) => total + page_count,
+      0,
+    );
+    if (count !== pages.length)
+      problems.push(
+        `search index: has ${count} pages, expected ${pages.length} (one per component and guide)`,
+      );
+  }
+  const htmlPages = pages.map((path) => path.replace(/\.md$/, "/index.html"));
+  for (const page of [
+    "index.html",
+    "404.html",
+    "all/index.html",
+    ...htmlPages,
+  ]) {
+    if (isFile(page) && !/<pagefind-modal-trigger[\s>]/.test(read(page)))
+      problems.push(`${page}: no search button`);
+  }
+
   const llms = read("llms.txt");
   if (llms) {
     for (const path of [...pages, "llms-full.txt", "components.json"]) {

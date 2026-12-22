@@ -15,8 +15,8 @@ npm install
 
 ```sh
 npm run dev      # dev server at http://localhost:3130
-npm run build    # static build → docs/dist/
-npm run preview  # serve the built output locally
+npm run build    # static build → docs/dist/, then the search index
+npm run preview  # serve the built output locally (search only works here)
 npm run check    # check the built output (run after build; CI does)
 ```
 
