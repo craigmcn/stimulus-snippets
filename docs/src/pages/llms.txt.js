@@ -1,6 +1,11 @@
 import { getCollection } from "astro:content";
 import { parseComponent } from "../utils/component.js";
-import { guideSlug, REPO_URL, SITE_URL } from "../utils/markdown.js";
+import {
+  guideSlug,
+  LLMS_INTRO,
+  REPO_URL,
+  SITE_URL,
+} from "../utils/markdown.js";
 
 export async function GET() {
   const guides = await getCollection("guides");
@@ -10,9 +15,7 @@ export async function GET() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const lines = [
-    "# stimulus-snippets",
-    "",
-    "> Copy-pasteable Stimulus JS controllers for Ruby on Rails. Inspired by shadcn/ui — not an installable package, just files you own.",
+    LLMS_INTRO,
     "",
     "## What this is",
     "",

@@ -1,5 +1,9 @@
 export const SITE_URL = "https://stimulus-snippets.dev";
 export const REPO_URL = "https://github.com/craigmcn/stimulus-snippets";
+// Shared by llms.txt and llms-full.txt, which agents may compare.
+export const LLMS_INTRO = `# stimulus-snippets
+
+> Copy-pasteable Stimulus JS controllers for Ruby on Rails. Inspired by shadcn/ui — not an installable package, just files you own.`;
 
 const sources = import.meta.glob("../../../components/*/*_controller.js", {
   query: "?raw",

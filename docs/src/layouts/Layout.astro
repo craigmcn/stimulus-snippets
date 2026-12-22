@@ -8,6 +8,7 @@ const {
   description = 'Copy-pasteable Stimulus JS controllers for Ruby on Rails.',
   currentSlug,
   markdownPath,
+  noindex = false,
 } = Astro.props;
 
 const navGroups = groupComponents(await getCollection('components'));
@@ -52,6 +53,7 @@ const jsonLd = (
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <title>{pageTitle}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {markdownPath && <link rel="alternate" type="text/markdown" href={markdownPath} />}

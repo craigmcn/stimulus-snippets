@@ -1,10 +1,10 @@
 import { getCollection } from "astro:content";
 import { parseComponent } from "../utils/component.js";
-import { componentMarkdown, guideMarkdown } from "../utils/markdown.js";
-
-const INTRO = `# stimulus-snippets
-
-> Copy-pasteable Stimulus JS controllers for Ruby on Rails. Inspired by shadcn/ui — not an installable package, just files you own.`;
+import {
+  componentMarkdown,
+  guideMarkdown,
+  LLMS_INTRO,
+} from "../utils/markdown.js";
 
 export async function GET() {
   const guides = await getCollection("guides");
@@ -13,7 +13,7 @@ export async function GET() {
   );
 
   const sections = [
-    INTRO,
+    LLMS_INTRO,
     ...guides.map(guideMarkdown),
     ...components.map(componentMarkdown),
   ].map((section) => section.trim());

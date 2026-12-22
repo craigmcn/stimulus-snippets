@@ -2,7 +2,7 @@
 // Checks the built docs site, so a missing page or format fails CI rather than
 // going live. Node built-ins only: the CI docs job skips the root install.
 // Usage: node scripts/check-docs-build.mjs [repo-root] (after the docs build)
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,14 +56,20 @@ export function checkDocsBuild(root) {
     .filter((name) => name.endsWith(".md"))
     .map((name) => name.replace(/\.md$/, ""));
 
-  // Code samples may hold anything that looks like a heading or link.
+  // Code samples may hold anything that looks like a heading or link. Only
+  // column-0 backtick fences are stripped: the READMEs use no other kind.
   const withoutCode = (markdown) =>
     markdown
       .replace(/^(`{3,})[^`\n]*\n[\s\S]*?^\1`*$/gm, "")
       .replace(/`[^`\n]*`/g, "");
 
+  // A bare folder isn't a page: the host returns 404 for it.
+  const isFile = (path) =>
+    existsSync(join(dist, path)) && statSync(join(dist, path)).isFile();
   const isPublished = (path) =>
-    [path, `${path}/index.html`].some((p) => existsSync(join(dist, p)));
+    isFile(path) || isFile(`${path.replace(/\/$/, "")}/index.html`);
+
+  const markdownPages = new Map();
 
   function checkMarkdown(path) {
     const markdown = read(path);
@@ -82,6 +88,7 @@ export function checkDocsBuild(root) {
           problems.push(`${path}: "${url}" doesn't exist`);
       }
     }
+    markdownPages.set(path, markdown);
     return markdown;
   }
 
@@ -123,13 +130,21 @@ export function checkDocsBuild(root) {
 
   const full = read("llms-full.txt");
   for (const path of full ? pages : []) {
-    if (!full.includes(read(path).trim()))
+    const markdown = markdownPages.get(path);
+    if (markdown && !full.includes(markdown.trim()))
       problems.push(`llms-full.txt: missing the content of ${path}`);
   }
 
   const json = read("components.json");
-  if (json) {
-    const items = JSON.parse(json);
+  let items;
+  try {
+    items = json ? JSON.parse(json) : undefined;
+  } catch (error) {
+    problems.push(`components.json: not valid JSON (${error.message})`);
+  }
+  if (items !== undefined && !Array.isArray(items)) {
+    problems.push("components.json: must be an array");
+  } else if (items) {
     if (items.map((item) => item.slug).join() !== slugs.toSorted().join())
       problems.push("components.json: must list every component, by slug");
     for (const item of items) {
