@@ -6,6 +6,18 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const SITE_URL = "https://stimulus-snippets.dev";
+const LLMS_LINK = /https:\/\/stimulus-snippets\.dev\/([^\s)]*)/g;
+const JSON_FIELDS = [
+  "slug",
+  "name",
+  "description",
+  "category",
+  "url",
+  "markdownUrl",
+  "sourceUrl",
+];
+
 export function checkDocsBuild(root) {
   const problems = [];
   const dist = join(root, "docs/dist");
@@ -56,6 +68,42 @@ export function checkDocsBuild(root) {
       problems.push(`${slug}.md: missing the source of ${file}`);
   }
   for (const guide of guides) checkMarkdown(`guides/${guide}.md`);
+
+  const pages = [
+    ...guides.map((guide) => `guides/${guide}.md`),
+    ...slugs.map((slug) => `${slug}.md`),
+  ];
+
+  const llms = read("llms.txt");
+  if (llms) {
+    for (const path of [...pages, "llms-full.txt", "components.json"]) {
+      if (!llms.includes(`(${SITE_URL}/${path})`))
+        problems.push(`llms.txt: no link to /${path}`);
+    }
+    for (const [, path] of llms.matchAll(LLMS_LINK)) {
+      if (![path, `${path}/index.html`].some((p) => existsSync(join(dist, p))))
+        problems.push(`llms.txt: /${path} doesn't exist`);
+    }
+  }
+
+  const full = read("llms-full.txt");
+  for (const path of full ? pages : []) {
+    if (!full.includes(read(path).trim()))
+      problems.push(`llms-full.txt: missing the content of ${path}`);
+  }
+
+  const json = read("components.json");
+  if (json) {
+    const items = JSON.parse(json);
+    if (items.map((item) => item.slug).join() !== slugs.toSorted().join())
+      problems.push("components.json: must list every component, by slug");
+    for (const item of items) {
+      for (const field of JSON_FIELDS) {
+        if (typeof item[field] !== "string" || !item[field])
+          problems.push(`components.json: ${item.slug} has no ${field}`);
+      }
+    }
+  }
 
   return { problems };
 }
