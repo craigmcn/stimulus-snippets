@@ -2,7 +2,7 @@
 // Checks the built docs site, so a missing page or format fails CI rather than
 // going live. Node built-ins only: the CI docs job skips the root install.
 // Usage: node scripts/check-docs-build.mjs [repo-root] (after the docs build)
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +26,36 @@ export function checkDocsBuild(root) {
     if (!/^(\/|#|https:\/\/)/.test(url))
       problems.push(`404.html: "${url}" is a relative URL`);
   }
+
+  const slugs = readdirSync(join(root, "components"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  const guides = readdirSync(join(root, "docs/src/content/guides"))
+    .filter((name) => name.endsWith(".md"))
+    .map((name) => name.replace(/\.md$/, ""));
+
+  // Code samples may hold anything that looks like a heading or link.
+  const withoutCode = (markdown) =>
+    markdown.replace(/^(`{3,})[^`\n]*\n[\s\S]*?^\1`*$/gm, "");
+
+  function checkMarkdown(path) {
+    const markdown = read(path);
+    if (!markdown) return "";
+    if (!markdown.startsWith("# "))
+      problems.push(`${path}: must start with a \`# \` heading`);
+    if (/\]\(\.{1,2}\//.test(withoutCode(markdown)))
+      problems.push(`${path}: has a relative link`);
+    return markdown;
+  }
+
+  for (const slug of slugs) {
+    const markdown = checkMarkdown(`${slug}.md`);
+    const file = `${slug.replaceAll("-", "_")}_controller.js`;
+    const source = readFileSync(join(root, "components", slug, file), "utf8");
+    if (markdown && !markdown.includes(source.trim()))
+      problems.push(`${slug}.md: missing the source of ${file}`);
+  }
+  for (const guide of guides) checkMarkdown(`guides/${guide}.md`);
 
   return { problems };
 }
