@@ -232,3 +232,15 @@ First of three PRs making the site a fuller docs platform ([design](planning/doc
 - **Indexes.** `llms.txt` now links the `.md` files and lists the guides, which it had left out. `llms-full.txt` and `components.json` are new.
 - **Copy as Markdown.** The button hands `ClipboardItem` a pending fetch, because Safari rejects a clipboard write made after an `await`. Checked in Chrome only: mouse, keyboard, a failed request, a 404 and a denied clipboard.
 - **`check-docs-build.mjs`** checks the built site in CI and `yarn verify`. `verify` also rebuilds the docs for controller changes now, since the site includes their source.
+
+## 2026-12-22: docs search
+
+Second of the three docs platform PRs ([plan](planning/docs-search-plan.md)).
+
+- **Pagefind, built after Astro.** No server or outside service, and Cloudflare's build command didn't change. Its own dialog was used rather than a custom one, since focus handling and arrow keys come with it.
+- **What's indexed:** the 25 component and guide articles. `/all` is left out because it repeats every component; `check-docs-build` fails if the count is off, or if a page or the build lacks any part search needs.
+- **Code blocks are excluded.** Pagefind falls back to shorter matches when a word isn't found, so "phone" returned 8 pages for `<p>` and "postgres" 5 for `for="post_title"`. Both now return nothing. Attribute names are still found through the API tables. A nonsense word can still match a single letter ("zzzqqq" finds "Z").
+- **Checked in Chrome:** click, touch, Enter and Ctrl/Cmd+K to open; arrow keys and Enter to follow a result; Escape returns focus to the button; axe clean in the open dialog with no query, with results, and with a result or heading selected, in light and dark at 375px and 1200px.
+- **Announcements needed a fix.** Pagefind puts its live regions on `<body>` but opens the dialog with `showModal()`, which hides everything outside it from screen readers. The text changed in the DOM, so a DOM check passed while nothing was exposed; review caught it. `Layout.astro` now moves the regions into the dialog when it opens. Chrome's accessibility tree exposes "3 results for password" and "No results for kubernetes"; not yet confirmed with a real screen reader.
+- **Contrast of selected results.** Pagefind paints the selected result with `--pf-skeleton` and key hints with `--pf-hover`; the greys first mapped there left highlighted text at 4.05:1 in light. The first axe run missed it by using a touch viewport with nothing selected. Both now use `--sidebar-bg`.
+- **`check-docs-build` guards both search fixes:** the announcer script (and Pagefind still using that attribute name), and code samples staying out of the index.

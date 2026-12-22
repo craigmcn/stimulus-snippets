@@ -129,7 +129,35 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
+}
+
+/* Search. Pagefind sets its defaults on :root, so overriding on body wins
+   whatever order the stylesheets load in, and follows the theme toggle.
+   Hover and skeleton also sit behind selected results: darker greys there
+   drop highlighted text below 4.5:1 contrast. */
+
+body {
+  --pf-font: var(--font-sans);
+  --pf-text: var(--text);
+  --pf-text-secondary: var(--text-muted);
+  --pf-text-muted: var(--text-muted);
+  --pf-background: var(--bg);
+  --pf-border: var(--border);
+  --pf-border-focus: var(--link);
+  --pf-outline-focus: var(--link);
+  --pf-hover: var(--sidebar-bg);
+  --pf-mark: var(--link);
+  --pf-skeleton: var(--sidebar-bg);
+  --pf-skeleton-shine: var(--card-hover);
+}
+
+/* Holds the button's height so the menu doesn't move when its script runs. */
+.sidebar-search {
+  display: flex;
+  flex-shrink: 0;
+  min-height: 36px;
+  margin-bottom: 1.5rem;
 }
 
 .logo {
@@ -599,6 +627,10 @@ nav ul {
 
   .sidebar-header {
     margin-bottom: 0;
+  }
+
+  .sidebar-search {
+    margin: 0.75rem 0 0;
   }
 
   .sidebar-toggle {

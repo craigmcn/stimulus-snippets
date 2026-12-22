@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 const SITE_URL = "https://stimulus-snippets.dev";
 // Inline `](url)` and reference-style `[label]: url` links.
@@ -19,6 +20,27 @@ const JSON_FIELDS = [
   "markdownUrl",
   "sourceUrl",
 ];
+
+// What search needs on every page, and the files Pagefind loads on first use.
+const SEARCH_MARKUP = [
+  ["button", /<pagefind-modal-trigger[\s>]/],
+  ["dialog", /<pagefind-modal[\s>]/],
+  ["script", /<script [^>]*src="\/pagefind\/pagefind-component-ui\.js"/],
+  ["stylesheet", /<link [^>]*href="\/pagefind\/pagefind-component-ui\.css"/],
+];
+const SEARCH_FILES = [
+  ["pagefind-component-ui.js", /^pagefind-component-ui\.js$/],
+  ["pagefind-component-ui.css", /^pagefind-component-ui\.css$/],
+  ["pagefind.js", /^pagefind\.js$/],
+  ["pagefind-worker.js", /^pagefind-worker\.js$/],
+  ["wasm.en.pagefind", /^wasm\.en\.pagefind$/],
+  ["*.pf_meta", /^pagefind\.en_[^/]+\.pf_meta$/],
+  ["index/", /^index\/.+\.pf_index$/],
+  ["fragment/", /^fragment\/.+\.pf_fragment$/],
+];
+
+// Layout.astro moves this element of Pagefind's; without it results are silent.
+const ANNOUNCER = "data-pagefind-announcer";
 
 const hasAlternate = (html, path) =>
   (html.match(/<link [^>]*>/g) ?? []).some(
@@ -116,6 +138,73 @@ export function checkDocsBuild(root) {
   }
   if (/type="text\/markdown"/.test(read("index.html")))
     problems.push("index.html: links to a Markdown version it doesn't have");
+
+  const searchFiles = existsSync(join(dist, "pagefind"))
+    ? readdirSync(join(dist, "pagefind"), { recursive: true })
+    : [];
+  for (const [name, pattern] of SEARCH_FILES) {
+    if (!searchFiles.some((file) => pattern.test(file)))
+      problems.push(`pagefind/${name}: missing from docs/dist`);
+  }
+  if (
+    isFile("pagefind/pagefind-component-ui.js") &&
+    !read("pagefind/pagefind-component-ui.js").includes(ANNOUNCER)
+  )
+    problems.push(
+      `pagefind-component-ui.js: no ${ANNOUNCER}, so search results may go unannounced`,
+    );
+  // Every component README registers its controller in a code sample. Guides
+  // may name the call in prose, so they're skipped.
+  for (const file of searchFiles.filter((f) => f.endsWith(".pf_fragment"))) {
+    const text = gunzipSync(
+      readFileSync(join(dist, "pagefind", file)),
+    ).toString();
+    const { url, content } = JSON.parse(text.slice(text.indexOf("{")));
+    if (
+      !url.startsWith("/guides/") &&
+      content.includes("application.register(")
+    )
+      problems.push(`search index: ${url} includes its code samples`);
+  }
+  const entry = read("pagefind/pagefind-entry.json");
+  if (entry) {
+    try {
+      // /all repeats every component, so indexing it would double each result.
+      const count = Object.values(JSON.parse(entry).languages).reduce(
+        (total, { page_count }) => total + page_count,
+        0,
+      );
+      if (count !== pages.length)
+        problems.push(
+          `search index: has ${count} pages, expected ${pages.length} (one per component and guide)`,
+        );
+    } catch (error) {
+      problems.push(
+        `pagefind/pagefind-entry.json: unreadable (${error.message})`,
+      );
+    }
+  }
+  const htmlPages = pages.map((path) => path.replace(/\.md$/, "/index.html"));
+  for (const page of [
+    "index.html",
+    "404.html",
+    "all/index.html",
+    ...htmlPages,
+  ]) {
+    if (!isFile(page)) continue;
+    const html = read(page);
+    for (const [part, pattern] of SEARCH_MARKUP) {
+      if (!pattern.test(html)) problems.push(`${page}: no search ${part}`);
+    }
+    // Astro inlines small scripts and bundles larger ones, so look in both.
+    const bundled = [...html.matchAll(/src="\/(_astro\/[^"]+\.js)"/g)];
+    if (
+      ![html, ...bundled.map(([, path]) => read(path))]
+        .join()
+        .includes(ANNOUNCER)
+    )
+      problems.push(`${page}: no search announcer script`);
+  }
 
   const llms = read("llms.txt");
   if (llms) {

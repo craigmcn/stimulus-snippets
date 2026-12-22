@@ -2,11 +2,30 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkDocsBuild } from "./check-docs-build.mjs";
 
 const SITE = "https://stimulus-snippets.dev";
 const SOURCE = "export default class extends Controller {}\n";
+
+const SEARCH = [
+  '<link rel="stylesheet" href="/pagefind/pagefind-component-ui.css">',
+  '<script type="module" src="/pagefind/pagefind-component-ui.js"></script>',
+  "<pagefind-modal-trigger></pagefind-modal-trigger>",
+  "<pagefind-modal></pagefind-modal>",
+  '<script type="module">move("[data-pagefind-announcer]")</script>',
+].join("");
+const SEARCH_FILES = [
+  "pagefind-component-ui.js",
+  "pagefind-component-ui.css",
+  "pagefind.js",
+  "pagefind-worker.js",
+  "wasm.en.pagefind",
+  "pagefind.en_1.pf_meta",
+  "index/en_1.pf_index",
+  "fragment/en_1.pf_fragment",
+];
 
 let root;
 const write = (path, text) => {
@@ -14,16 +33,36 @@ const write = (path, text) => {
   writeFileSync(join(root, path), text);
 };
 const page = (md) =>
-  `<link rel="alternate" type="text/markdown" href="/${md}"><a href="/${md}">View</a>`;
+  `<link rel="alternate" type="text/markdown" href="/${md}"><a href="/${md}">View</a>${SEARCH}`;
 const fooMarkdown = (extra = "") =>
   `# Foo\n\n${extra}\n\n\`\`\`js\n${SOURCE}\`\`\`\n`;
+
+const writeIndex = (page_count) =>
+  write(
+    "docs/dist/pagefind/pagefind-entry.json",
+    JSON.stringify({ languages: { en: { page_count } } }),
+  );
+
+const writeFragment = (url, content) =>
+  write(
+    "docs/dist/pagefind/fragment/en_1.pf_fragment",
+    gzipSync(`pagefind_dcd${JSON.stringify({ url, content })}`),
+  );
 
 // The smallest built site that passes, with one component and one guide.
 function buildSite(extra) {
   write("components/foo/foo_controller.js", SOURCE);
   write("docs/src/content/guides/intro.md", "# Intro\n");
-  write("docs/dist/404.html", '<a href="/">Page not found</a>');
-  write("docs/dist/index.html", "<h1>Home</h1>");
+  write("docs/dist/404.html", `<a href="/">Page not found</a>${SEARCH}`);
+  write("docs/dist/index.html", `<h1>Home</h1>${SEARCH}`);
+  write("docs/dist/all/index.html", SEARCH);
+  for (const file of SEARCH_FILES) write(`docs/dist/pagefind/${file}`, "x");
+  write(
+    "docs/dist/pagefind/pagefind-component-ui.js",
+    'el.setAttribute("data-pagefind-announcer", "")',
+  );
+  writeFragment("/foo/", "Foo. Does foo.");
+  writeIndex(2);
   write("docs/dist/foo.md", fooMarkdown(extra));
   write("docs/dist/guides/intro.md", "# Intro\n");
   write("docs/dist/foo/index.html", page("foo.md"));
@@ -76,6 +115,88 @@ describe("checkDocsBuild", () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/^components\.json: not valid JSON/);
   });
+
+  it("reports a missing search index", () => {
+    buildSite();
+    rmSync(join(root, "docs/dist/pagefind"), { recursive: true });
+    expect(checkDocsBuild(root).problems).toContain(
+      "pagefind/pagefind-entry.json: missing from docs/dist",
+    );
+  });
+
+  it("reports pages indexed twice or left out", () => {
+    buildSite();
+    writeIndex(3);
+    expect(checkDocsBuild(root).problems).toEqual([
+      "search index: has 3 pages, expected 2 (one per component and guide)",
+    ]);
+  });
+
+  it.each([
+    ["button", "<pagefind-modal-trigger></pagefind-modal-trigger>"],
+    ["dialog", "<pagefind-modal></pagefind-modal>"],
+    ["script", /<script type="module" src.*?<\/script>/],
+    ["announcer script", /<script type="module">.*?<\/script>/],
+    ["stylesheet", /<link[^>]*>/],
+  ])("reports a page with no search %s", (part, markup) => {
+    buildSite();
+    write("docs/dist/all/index.html", SEARCH.replace(markup, ""));
+    expect(checkDocsBuild(root).problems).toEqual([
+      `all/index.html: no search ${part}`,
+    ]);
+  });
+
+  it.each(SEARCH_FILES)("reports a search build without %s", (file) => {
+    buildSite();
+    rmSync(join(root, "docs/dist/pagefind", file));
+    expect(checkDocsBuild(root).problems).toHaveLength(1);
+  });
+
+  it("accepts the announcer script in a bundled file", () => {
+    buildSite();
+    const bundled = '<script type="module" src="/_astro/a.js"></script>';
+    write(
+      "docs/dist/all/index.html",
+      SEARCH.replace(/<script type="module">.*?<\/script>/, bundled),
+    );
+    write("docs/dist/_astro/a.js", 'move("[data-pagefind-announcer]")');
+    expect(checkDocsBuild(root).problems).toEqual([]);
+  });
+
+  it("reports a Pagefind release that renames its announcer", () => {
+    buildSite();
+    write("docs/dist/pagefind/pagefind-component-ui.js", "renamed");
+    expect(checkDocsBuild(root).problems).toEqual([
+      "pagefind-component-ui.js: no data-pagefind-announcer, so search results may go unannounced",
+    ]);
+  });
+
+  it("reports code samples in a component's search text", () => {
+    buildSite();
+    writeFragment("/foo/", "Usage. application.register('foo', Foo)");
+    expect(checkDocsBuild(root).problems).toEqual([
+      "search index: /foo/ includes its code samples",
+    ]);
+  });
+
+  it("allows a guide to mention application.register in prose", () => {
+    buildSite();
+    writeFragment("/guides/intro/", "Call application.register() once.");
+    expect(checkDocsBuild(root).problems).toEqual([]);
+  });
+
+  it.each(["{ not json", "{}"])(
+    "reports an unreadable search index: %s",
+    (text) => {
+      buildSite();
+      write("docs/dist/pagefind/pagefind-entry.json", text);
+      const { problems } = checkDocsBuild(root);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(
+        /^pagefind\/pagefind-entry\.json: unreadable/,
+      );
+    },
+  );
 
   it("reports a missing Markdown page once", () => {
     buildSite();
