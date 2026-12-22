@@ -1,0 +1,33 @@
+---
+const { path } = Astro.props;
+---
+
+<div class="markdown-actions">
+  <button type="button" data-copy-markdown={path}>Copy as Markdown</button>
+  <a href={path}>View as Markdown</a>
+  <span role="status"></span>
+</div>
+
+<script>
+  async function fetchMarkdown(path: string) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return new Blob([await response.text()], { type: 'text/plain' });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-copy-markdown]').forEach((button) => {
+    const status = button.parentElement!.querySelector('[role="status"]')!;
+    button.addEventListener('click', async () => {
+      status.textContent = '';
+      try {
+        // Safari only allows a clipboard write that starts inside the click, so
+        // hand it the pending fetch instead of awaiting the text first.
+        const text = fetchMarkdown(button.dataset.copyMarkdown!);
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]);
+        status.textContent = 'Copied';
+      } catch {
+        status.textContent = "Couldn't copy. Use View as Markdown instead.";
+      }
+    });
+  });
+</script>

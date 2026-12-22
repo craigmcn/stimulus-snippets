@@ -1,12 +1,14 @@
 ---
 import Layout from '../../layouts/Layout.astro';
+import MarkdownActions from '../../components/MarkdownActions.astro';
 import { getCollection, render } from 'astro:content';
 import { parseComponent } from '../../utils/component.js';
+import { guideSlug } from '../../utils/markdown.js';
 
 export async function getStaticPaths() {
   const guides = await getCollection('guides');
   return guides.map((entry) => ({
-    params: { slug: entry.id.replace(/\.md$/, '') },
+    params: { slug: guideSlug(entry) },
     props: { entry },
   }));
 }
@@ -14,10 +16,12 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { Content } = await render(entry);
 const { name, description } = parseComponent(entry);
-const slug = entry.id.replace(/\.md$/, '');
+const slug = guideSlug(entry);
+const markdownPath = `/guides/${slug}.md`;
 ---
 
-<Layout title={name} description={description} currentSlug={`guides/${slug}`}>
+<Layout title={name} description={description} currentSlug={`guides/${slug}`} markdownPath={markdownPath}>
+  <MarkdownActions path={markdownPath} />
   <article class="prose">
     <Content />
   </article>

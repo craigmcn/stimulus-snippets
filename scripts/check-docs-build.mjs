@@ -18,6 +18,14 @@ const JSON_FIELDS = [
   "sourceUrl",
 ];
 
+const hasAlternate = (html, path) =>
+  (html.match(/<link [^>]*>/g) ?? []).some(
+    (tag) =>
+      tag.includes('rel="alternate"') &&
+      tag.includes('type="text/markdown"') &&
+      tag.includes(`href="/${path}"`),
+  );
+
 export function checkDocsBuild(root) {
   const problems = [];
   const dist = join(root, "docs/dist");
@@ -73,6 +81,17 @@ export function checkDocsBuild(root) {
     ...guides.map((guide) => `guides/${guide}.md`),
     ...slugs.map((slug) => `${slug}.md`),
   ];
+
+  for (const path of pages) {
+    const page = path.replace(/\.md$/, "/index.html");
+    const html = read(page);
+    if (html && !hasAlternate(html, path))
+      problems.push(`${page}: no alternate link to /${path}`);
+    if (html && !new RegExp(`<a [^>]*href="/${path}"`).test(html))
+      problems.push(`${page}: no visible link to /${path}`);
+  }
+  if (/type="text\/markdown"/.test(read("index.html")))
+    problems.push("index.html: links to a Markdown version it doesn't have");
 
   const llms = read("llms.txt");
   if (llms) {
