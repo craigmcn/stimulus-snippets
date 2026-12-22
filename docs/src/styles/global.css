@@ -421,6 +421,36 @@ nav ul {
   margin: 0;
 }
 
+/* Markdown version of a page */
+
+.markdown-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.8125rem;
+}
+
+.markdown-actions button {
+  font: inherit;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.markdown-actions button:hover {
+  background: var(--card-hover);
+  border-color: var(--link);
+}
+
+.markdown-actions [role="status"] {
+  color: var(--text-muted);
+}
+
 /* Prose */
 
 .prose h1 {

@@ -17,7 +17,7 @@ yarn check:components   # every component has its files, README sections, a11y t
 yarn test:hooks      # guard-main-branch.sh cases, against throwaway repos (CI)
 yarn new:component <name>   # scaffold a component; fill in its TODOs
 yarn verify          # all of the above plus the docs build when its inputs changed; pass/fail per check
-cd docs && npm run build   # docs site build (CI `docs` job)
+cd docs && npm run build && npm run check   # docs site build and output check (CI `docs` job)
 ```
 
 Pre-commit (Husky): `yarn format:check && yarn lint && yarn check:components && yarn test:run`. CI (`.github/workflows/ci.yml`): the same checks plus `test:hooks` and the docs build, on PRs and weekly on `main`. Node version comes from `.node-version` (24).
@@ -56,5 +56,5 @@ Start with `yarn new:component <name>`. [CONTRIBUTING.md](CONTRIBUTING.md) is th
 - `.claude/settings.json` hooks (scripts in `.claude/hooks/`): `git commit`/`git push` are blocked on `main`/`master` and for pushes targeting them; create a branch as its own command first. The branch checked is the one where the git command runs, following `cd <dir>` and `git -C <dir>`, so commits to other repos (the demo app) are judged by their own branch. Every file Claude edits in the repo is run through Prettier; a Prettier `SyntaxError` after an edit means the edited file doesn't parse. Force-push is denied.
 - Yarn 4.14.1 via Corepack, node-modules linker. Prettier defaults (`.prettierrc` is `{}`).
 - ESLint: `@eslint/js` recommended + `eslint-config-prettier` + `@vitest/eslint-plugin` (tests only); `docs/**` ignored.
-- Vitest 4 + jsdom, scoped to `components/**/*.test.js`.
+- Vitest 4 + jsdom, scoped to `components/**/*.test.js` and `scripts/**/*.test.js` (the docs-build check, run in `node`).
 - Open work: [GitHub Project 13](https://github.com/users/craigmcn/projects/13) and roadmap issue #48.

@@ -15,10 +15,10 @@ function git(...args) {
   return result.status === 0 ? result.stdout : "";
 }
 
-// What the Astro build reads (its source, every README, the category parser)
-// and the Node version CI builds it with.
+// What the Astro build reads (its source, every README and controller, the
+// category parser), its output check, and the Node version CI builds it with.
 const DOCS_INPUTS =
-  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^(components\/[^/]+\/)?README\.md$|^scripts\/readme-categories\.mjs$|^\.node-version$/;
+  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^(components\/[^/]+\/)?README\.md$|^components\/[^/]+\/[^/]+_controller\.js$|^scripts\/(readme-categories|check-docs-build)\.mjs$|^\.node-version$/;
 
 // Files changed vs main: committed, staged, unstaged and untracked. -z keeps
 // paths unquoted, and --no-renames lists both sides of a rename.
@@ -46,15 +46,18 @@ const checks = [
 
 const changed = changedFiles();
 let docsNotNeeded = false;
-const docsBuild = ["docs build", "npm", ["run", "build"], join(root, "docs")];
+const docsChecks = [
+  ["docs build", "npm", ["run", "build"], join(root, "docs")],
+  ["docs check", "npm", ["run", "check"], join(root, "docs")],
+];
 if (process.argv.includes("--docs")) {
-  checks.push(docsBuild);
+  checks.push(...docsChecks);
 } else if (changed === null) {
   // Without a base to compare against, building is the safe choice.
   console.log("verify: no main or origin/main to compare with; building docs");
-  checks.push(docsBuild);
+  checks.push(...docsChecks);
 } else if (changed.some((file) => DOCS_INPUTS.test(file))) {
-  checks.push(docsBuild);
+  checks.push(...docsChecks);
 } else {
   docsNotNeeded = true;
 }
