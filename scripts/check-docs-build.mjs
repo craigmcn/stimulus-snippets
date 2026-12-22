@@ -20,6 +20,24 @@ const JSON_FIELDS = [
   "sourceUrl",
 ];
 
+// What search needs on every page, and the files Pagefind loads on first use.
+const SEARCH_MARKUP = [
+  ["button", /<pagefind-modal-trigger[\s>]/],
+  ["dialog", /<pagefind-modal[\s>]/],
+  ["script", /<script [^>]*src="\/pagefind\/pagefind-component-ui\.js"/],
+  ["stylesheet", /<link [^>]*href="\/pagefind\/pagefind-component-ui\.css"/],
+];
+const SEARCH_FILES = [
+  ["pagefind-component-ui.js", /^pagefind-component-ui\.js$/],
+  ["pagefind-component-ui.css", /^pagefind-component-ui\.css$/],
+  ["pagefind.js", /^pagefind\.js$/],
+  ["pagefind-worker.js", /^pagefind-worker\.js$/],
+  ["wasm.en.pagefind", /^wasm\.en\.pagefind$/],
+  ["*.pf_meta", /^pagefind\.en_[^/]+\.pf_meta$/],
+  ["index/", /^index\/.+\.pf_index$/],
+  ["fragment/", /^fragment\/.+\.pf_fragment$/],
+];
+
 const hasAlternate = (html, path) =>
   (html.match(/<link [^>]*>/g) ?? []).some(
     (tag) =>
@@ -117,20 +135,30 @@ export function checkDocsBuild(root) {
   if (/type="text\/markdown"/.test(read("index.html")))
     problems.push("index.html: links to a Markdown version it doesn't have");
 
-  for (const file of ["component-ui.js", "component-ui.css"])
-    if (!isFile(`pagefind/pagefind-${file}`))
-      problems.push(`pagefind/pagefind-${file}: missing from docs/dist`);
+  const searchFiles = existsSync(join(dist, "pagefind"))
+    ? readdirSync(join(dist, "pagefind"), { recursive: true })
+    : [];
+  for (const [name, pattern] of SEARCH_FILES) {
+    if (!searchFiles.some((file) => pattern.test(file)))
+      problems.push(`pagefind/${name}: missing from docs/dist`);
+  }
   const entry = read("pagefind/pagefind-entry.json");
   if (entry) {
-    // /all repeats every component, so indexing it would double each result.
-    const count = Object.values(JSON.parse(entry).languages).reduce(
-      (total, { page_count }) => total + page_count,
-      0,
-    );
-    if (count !== pages.length)
-      problems.push(
-        `search index: has ${count} pages, expected ${pages.length} (one per component and guide)`,
+    try {
+      // /all repeats every component, so indexing it would double each result.
+      const count = Object.values(JSON.parse(entry).languages).reduce(
+        (total, { page_count }) => total + page_count,
+        0,
       );
+      if (count !== pages.length)
+        problems.push(
+          `search index: has ${count} pages, expected ${pages.length} (one per component and guide)`,
+        );
+    } catch (error) {
+      problems.push(
+        `pagefind/pagefind-entry.json: unreadable (${error.message})`,
+      );
+    }
   }
   const htmlPages = pages.map((path) => path.replace(/\.md$/, "/index.html"));
   for (const page of [
@@ -139,8 +167,11 @@ export function checkDocsBuild(root) {
     "all/index.html",
     ...htmlPages,
   ]) {
-    if (isFile(page) && !/<pagefind-modal-trigger[\s>]/.test(read(page)))
-      problems.push(`${page}: no search button`);
+    if (!isFile(page)) continue;
+    const html = read(page);
+    for (const [part, pattern] of SEARCH_MARKUP) {
+      if (!pattern.test(html)) problems.push(`${page}: no search ${part}`);
+    }
   }
 
   const llms = read("llms.txt");

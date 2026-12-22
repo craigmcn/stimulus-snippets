@@ -60,6 +60,7 @@ const jsonLd = (
     <!-- Made by Pagefind after the Astro build, so neither file exists in dev -->
     <link rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
     <script is:inline type="module" src="/pagefind/pagefind-component-ui.js"></script>
+    <noscript><style is:inline>.sidebar-search { display: none !important; }</style></noscript>
     <!-- Open Graph -->
     <meta property="og:type" content={currentSlug ? 'article' : 'website'} />
     <meta property="og:site_name" content="stimulus-snippets" />
@@ -279,6 +280,15 @@ const jsonLd = (
           applyTheme(theme);
         });
       });
+
+      // Pagefind puts its live regions on <body>, but an open modal dialog hides
+      // everything outside it from screen readers, so results went unannounced.
+      const searchModal = document.querySelector('pagefind-modal')!;
+      new MutationObserver(() => {
+        const dialog = searchModal.querySelector('dialog[open]');
+        const announcer = document.querySelector('[data-pagefind-announcer]');
+        if (dialog && announcer && !dialog.contains(announcer)) dialog.append(announcer);
+      }).observe(searchModal, { subtree: true, attributeFilter: ['open'] });
 
       const sidebarToggle = document.getElementById('sidebar-toggle');
       sidebarToggle?.addEventListener('click', () => {

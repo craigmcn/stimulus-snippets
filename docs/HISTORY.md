@@ -237,7 +237,8 @@ First of three PRs making the site a fuller docs platform ([design](planning/doc
 
 Second of the three docs platform PRs ([plan](planning/docs-search-plan.md)).
 
-- **Pagefind, built after Astro.** No server or outside service, and Cloudflare's build command didn't change. Its own dialog was used rather than a custom one, since focus handling, arrow keys and result announcements come with it.
-- **What's indexed:** the 25 component and guide articles. `/all` is left out because it repeats every component; `check-docs-build` fails if the count is off.
+- **Pagefind, built after Astro.** No server or outside service, and Cloudflare's build command didn't change. Its own dialog was used rather than a custom one, since focus handling and arrow keys come with it.
+- **What's indexed:** the 25 component and guide articles. `/all` is left out because it repeats every component; `check-docs-build` fails if the count is off, or if a page or the build lacks any part search needs.
 - **Code blocks are excluded.** Pagefind falls back to shorter matches when a word isn't found, so "phone" returned 8 pages for `<p>` and "postgres" 5 for `for="post_title"`. Both now return nothing. Attribute names are still found through the API tables. A nonsense word can still match a single letter ("zzzqqq" finds "Z").
-- **Checked in Chrome:** click, touch, Enter and Ctrl/Cmd+K to open; arrow keys and Enter to follow a result; Escape returns focus to the button; result counts and "No results" are announced; axe clean with the dialog open in light and dark at 375px.
+- **Checked in Chrome:** click, touch, Enter and Ctrl/Cmd+K to open; arrow keys and Enter to follow a result; Escape returns focus to the button; axe clean with the dialog open in light and dark at 375px.
+- **Announcements needed a fix.** Pagefind puts its live regions on `<body>` but opens the dialog with `showModal()`, which hides everything outside it from screen readers. The text changed in the DOM, so a DOM check passed while nothing was exposed; review caught it. `Layout.astro` now moves the regions into the dialog when it opens. Chrome's accessibility tree exposes "3 results for password" and "No results for kubernetes"; not yet confirmed with a real screen reader.

@@ -8,8 +8,22 @@ import { checkDocsBuild } from "./check-docs-build.mjs";
 const SITE = "https://stimulus-snippets.dev";
 const SOURCE = "export default class extends Controller {}\n";
 
-const SEARCH =
-  "<pagefind-modal-trigger></pagefind-modal-trigger><pagefind-modal></pagefind-modal>";
+const SEARCH = [
+  '<link rel="stylesheet" href="/pagefind/pagefind-component-ui.css">',
+  '<script type="module" src="/pagefind/pagefind-component-ui.js"></script>',
+  "<pagefind-modal-trigger></pagefind-modal-trigger>",
+  "<pagefind-modal></pagefind-modal>",
+].join("");
+const SEARCH_FILES = [
+  "pagefind-component-ui.js",
+  "pagefind-component-ui.css",
+  "pagefind.js",
+  "pagefind-worker.js",
+  "wasm.en.pagefind",
+  "pagefind.en_1.pf_meta",
+  "index/en_1.pf_index",
+  "fragment/en_1.pf_fragment",
+];
 
 let root;
 const write = (path, text) => {
@@ -34,8 +48,7 @@ function buildSite(extra) {
   write("docs/dist/404.html", `<a href="/">Page not found</a>${SEARCH}`);
   write("docs/dist/index.html", `<h1>Home</h1>${SEARCH}`);
   write("docs/dist/all/index.html", SEARCH);
-  write("docs/dist/pagefind/pagefind-component-ui.js", "");
-  write("docs/dist/pagefind/pagefind-component-ui.css", "");
+  for (const file of SEARCH_FILES) write(`docs/dist/pagefind/${file}`, "x");
   writeIndex(2);
   write("docs/dist/foo.md", fooMarkdown(extra));
   write("docs/dist/guides/intro.md", "# Intro\n");
@@ -106,13 +119,37 @@ describe("checkDocsBuild", () => {
     ]);
   });
 
-  it("reports a page with no search button", () => {
+  it.each([
+    ["button", "<pagefind-modal-trigger></pagefind-modal-trigger>"],
+    ["dialog", "<pagefind-modal></pagefind-modal>"],
+    ["script", /<script.*?<\/script>/],
+    ["stylesheet", /<link[^>]*>/],
+  ])("reports a page with no search %s", (part, markup) => {
     buildSite();
-    write("docs/dist/all/index.html", "<h1>All</h1>");
+    write("docs/dist/all/index.html", SEARCH.replace(markup, ""));
     expect(checkDocsBuild(root).problems).toEqual([
-      "all/index.html: no search button",
+      `all/index.html: no search ${part}`,
     ]);
   });
+
+  it.each(SEARCH_FILES)("reports a search build without %s", (file) => {
+    buildSite();
+    rmSync(join(root, "docs/dist/pagefind", file));
+    expect(checkDocsBuild(root).problems).toHaveLength(1);
+  });
+
+  it.each(["{ not json", "{}"])(
+    "reports an unreadable search index: %s",
+    (text) => {
+      buildSite();
+      write("docs/dist/pagefind/pagefind-entry.json", text);
+      const { problems } = checkDocsBuild(root);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(
+        /^pagefind\/pagefind-entry\.json: unreadable/,
+      );
+    },
+  );
 
   it("reports a missing Markdown page once", () => {
     buildSite();

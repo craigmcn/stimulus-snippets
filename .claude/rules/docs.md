@@ -17,6 +17,7 @@ paths:
 - **Generated formats** update themselves from the collections: `/<slug>.md`, `/guides/<slug>.md`, `/llms.txt`, `/llms-full.txt` and `/components.json`. The Markdown is built only in `src/utils/markdown.js`, which appends the controller source and makes README links absolute. It rewrites `./[name]_controller.js` and `../<slug>/` links; any other relative or broken site link fails `npm run check`.
 - **`npm run check`** (`scripts/check-docs-build.mjs`) checks `docs/dist/`, so build first. Add an assertion there for any new page type or format.
 - **Search** is Pagefind, run by `npm run build` on the built site, so it doesn't exist under `npm run dev`: use `npm run preview`. Only articles marked `data-pagefind-body` are indexed. Leave `/all` out (it repeats every component) and keep `--exclude-selectors pre`: Pagefind falls back to shorter matches, so with HTML samples indexed, "phone" matched every `<p>`.
+- **Keep the script in `Layout.astro` that moves `[data-pagefind-announcer]` into the search dialog.** Without it, screen readers don't hear result counts. Check announcements in the accessibility tree, not the DOM.
 - **Search colours** are the `--pf-*` variables on `body` in `global.css`, mapped to the site's own.
 - **Keep `src/pages/404.astro`.** Without a `404.html`, Cloudflare Pages serves the home page with status 200 for every unknown URL.
 - `/all` updates itself from the components collection (not guides). JSON-LD in `Layout.astro` escapes `<`; keep that if you edit it.
