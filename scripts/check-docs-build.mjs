@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SITE_URL = "https://stimulus-snippets.dev";
+// Inline `](url)` and reference-style `[label]: url` links.
+const LINK = /\]\(([^)\s]+)|^\[[^\]]+\]:\s*(\S+)/gm;
 const LLMS_LINK = /https:\/\/stimulus-snippets\.dev\/([^\s)]*)/g;
 const JSON_FIELDS = [
   "slug",
@@ -56,15 +58,30 @@ export function checkDocsBuild(root) {
 
   // Code samples may hold anything that looks like a heading or link.
   const withoutCode = (markdown) =>
-    markdown.replace(/^(`{3,})[^`\n]*\n[\s\S]*?^\1`*$/gm, "");
+    markdown
+      .replace(/^(`{3,})[^`\n]*\n[\s\S]*?^\1`*$/gm, "")
+      .replace(/`[^`\n]*`/g, "");
+
+  const isPublished = (path) =>
+    [path, `${path}/index.html`].some((p) => existsSync(join(dist, p)));
 
   function checkMarkdown(path) {
     const markdown = read(path);
     if (!markdown) return "";
     if (!markdown.startsWith("# "))
       problems.push(`${path}: must start with a \`# \` heading`);
-    if (/\]\(\.{1,2}\//.test(withoutCode(markdown)))
-      problems.push(`${path}: has a relative link`);
+    for (const [, inline, reference] of withoutCode(markdown).matchAll(LINK)) {
+      const url = inline ?? reference;
+      if (!/^(https?:\/\/|#|mailto:)/.test(url))
+        problems.push(
+          `${path}: "${url}" only works on the site or in the repo`,
+        );
+      else if (url.startsWith(`${SITE_URL}/`)) {
+        const target = url.slice(SITE_URL.length + 1).replace(/#.*$/, "");
+        if (!isPublished(target))
+          problems.push(`${path}: "${url}" doesn't exist`);
+      }
+    }
     return markdown;
   }
 
@@ -100,8 +117,7 @@ export function checkDocsBuild(root) {
         problems.push(`llms.txt: no link to /${path}`);
     }
     for (const [, path] of llms.matchAll(LLMS_LINK)) {
-      if (![path, `${path}/index.html`].some((p) => existsSync(join(dist, p))))
-        problems.push(`llms.txt: /${path} doesn't exist`);
+      if (!isPublished(path)) problems.push(`llms.txt: /${path} doesn't exist`);
     }
   }
 
