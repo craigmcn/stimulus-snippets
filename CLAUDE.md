@@ -17,7 +17,7 @@ yarn check:components   # every component has its files, README sections, a11y t
 yarn test:hooks      # guard-main-branch.sh cases, against throwaway repos (CI)
 yarn new:component <name>   # scaffold a component; fill in its TODOs
 yarn verify          # all of the above plus the docs build when its inputs changed; pass/fail per check
-cd docs && npm run build   # docs site build (CI `docs` job)
+cd docs && npm run build && npm run check   # docs site build and output check (CI `docs` job)
 ```
 
 Pre-commit (Husky): `yarn format:check && yarn lint && yarn check:components && yarn test:run`. CI (`.github/workflows/ci.yml`): the same checks plus `test:hooks` and the docs build, on PRs and weekly on `main`. Node version comes from `.node-version` (24).

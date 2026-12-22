@@ -14,9 +14,10 @@ npm install
 ## Commands
 
 ```sh
-npm run dev      # dev server at http://localhost:3100
+npm run dev      # dev server at http://localhost:3130
 npm run build    # static build → docs/dist/
 npm run preview  # serve the built output locally
+npm run check    # check the built output (run after build; CI does)
 ```
 
 ## Cloudflare Pages deployment
@@ -35,3 +36,13 @@ Use the **Pages** workflow when creating the project in Cloudflare, not the Work
 ## How content works
 
 Component pages are generated from `../components/*/README.md` — there is no separate content to maintain. Adding a new controller to `components/` automatically adds it to the docs site on the next build.
+
+Each page is also published for tools and AI agents, generated from the same files:
+
+| URL                 | Contents                                            |
+| ------------------- | --------------------------------------------------- |
+| `/<slug>.md`        | A component's README plus its controller source     |
+| `/guides/<slug>.md` | A guide                                             |
+| `/llms.txt`         | An index of the guides and components               |
+| `/llms-full.txt`    | Every guide and component in one file               |
+| `/components.json`  | Component names, descriptions, categories and links |

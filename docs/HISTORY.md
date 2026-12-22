@@ -222,3 +222,13 @@ A portfolio review of stimulus-snippets.dev found no license, author or contribu
 - **Home page "What you get" strip:** tested, accessible, no dependencies. Worded as "automated axe-core check" rather than "fully accessible", since axe catches only part of what a manual audit would.
 - **Categories:** the root README's Components table became one table per `### ` category, sorted within each. That README is the only category source: `scripts/readme-categories.mjs` parses it for both `check-components` (every row under a heading, no empty headings) and the docs site (home grid and sidebar). A separate JSON map was rejected because the README table would then need its own sync check.
 - **Card descriptions render `code` spans** (they showed raw backticks before). `descriptionParts` in `docs/src/utils/component.js` splits on backticks instead of using `set:html`, so README text stays escaped. Meta descriptions strip the backticks; `/llms.txt` keeps them, since it's Markdown.
+
+## 2026-12-22: Markdown output for agents, real 404s
+
+First of three PRs making the site a fuller docs platform ([design](planning/docs-platform-design.md)).
+
+- **Soft 404s.** Every unknown URL returned the home page with status 200, because Cloudflare Pages treats a site with no `404.html` as a single-page app. An agent guessing `/accordion.md` got HTML that looked like success. `src/pages/404.astro` fixes it.
+- **Markdown for every page.** `/<slug>.md` is the README plus the controller source, so one request has everything needed. The source's code fence is always longer than any backtick run inside it.
+- **Indexes.** `llms.txt` now links the `.md` files and lists the guides, which it had left out. `llms-full.txt` and `components.json` are new.
+- **Copy as Markdown.** The button hands `ClipboardItem` a pending fetch, because Safari rejects a clipboard write made after an `await`. Checked in Chrome only: mouse, keyboard, a failed request, a 404 and a denied clipboard.
+- **`check-docs-build.mjs`** checks the built site in CI and `yarn verify`. `verify` also rebuilds the docs for controller changes now, since the site includes their source.
