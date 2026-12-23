@@ -32,7 +32,10 @@ export function componentMarkdown(entry) {
   const readme = entry.body
     .trim()
     .replaceAll(`](./${file})`, `](${controllerUrl(slug)})`)
-    .replace(/\]\(\.\.\/([a-z0-9-]+)\/?\)/g, `](${SITE_URL}/$1.md)`);
+    .replace(
+      /\]\(\.\.\/([a-z0-9-]+)\/?(#[^)\s]*)?\)/g,
+      `](${SITE_URL}/$1.md$2)`,
+    );
 
   // Longer than any backtick run in the source, so a code sample in a comment
   // can't close the block early.

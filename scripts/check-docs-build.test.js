@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { annotate, checkDocsBuild } from "./check-docs-build.mjs";
+import { annotate, annotations, checkDocsBuild } from "./check-docs-build.mjs";
 
 const SITE = "https://stimulus-snippets.dev";
 const SOURCE = "export default class extends Controller {}\n";
@@ -257,6 +257,20 @@ describe("checkDocsBuild", () => {
     );
   });
 
+  it("allows #top, which browsers handle without an id", () => {
+    expect(onAllPage('<a href="#top">a</a><a href="/foo/#top">b</a>')).toEqual(
+      [],
+    );
+  });
+
+  it("ignores links in comments, but not the links after one", () => {
+    expect(
+      onAllPage(
+        '<!-- <a href="/no">a</a> <script> --><a href="/b">b</a><script></script>',
+      ),
+    ).toEqual(['all/index.html: "/b" doesn\'t exist']);
+  });
+
   it("keeps a link with line breaks on one line", () => {
     const [problem] = onAllPage('<a href="/x\n::warning::hi">a</a>');
     expect(problem).not.toMatch(/[\r\n]/);
@@ -313,6 +327,33 @@ describe("annotate", () => {
     expect(
       annotate(root, `foo/index.html: "../tabs/" doesn't exist`),
     ).toContain("file=components/foo/README.md,line=5,");
+  });
+
+  it("marks the broken link, not another that ends the same way", () => {
+    write(
+      "components/foo/README.md",
+      "[a](#usage)\n[b](../bar/#usage)\n[c](../nope/#usage)\n",
+    );
+    const line = (url) =>
+      annotate(root, `foo/index.html: "${url}" doesn't exist`).match(
+        /line=(\d)/,
+      )?.[1];
+    expect(line("../nope/#usage")).toBe("3");
+    expect(line(`${SITE}/nope.md#usage`)).toBe("3");
+    expect(line("/old/bar/#usage")).toBeUndefined();
+  });
+
+  it("marks a link once when the page and its Markdown both have it", () => {
+    write("components/foo/README.md", "[a](../nope/) [b](../gone/)\n");
+    expect(
+      annotations(root, [
+        `foo.md: "${SITE}/nope.md" doesn't exist`,
+        `foo/index.html: "../nope/" doesn't exist`,
+        `foo/index.html: "../gone/" doesn't exist`,
+        "foo/index.html: no search button",
+        "foo/index.html: no search dialog",
+      ]),
+    ).toHaveLength(4);
   });
 
   it("doesn't blame a README for a fault in the page layout", () => {

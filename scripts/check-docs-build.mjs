@@ -259,13 +259,16 @@ function sourceOf(page) {
 }
 
 // Links and ids from real tags only. Code samples hold escaped markup, and
-// scripts can hold anything, so neither may count.
+// comments and scripts can hold anything, so none of them may count.
 const TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi;
 const ATTRIBUTE = /\s(href|src|id)=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 function linksAndIds(html) {
   const links = new Set();
   const ids = new Set();
-  const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, "$1");
+  const markup = html.replace(
+    /<!--[\s\S]*?-->|(<script\b[^>]*>)[\s\S]*?<\/script>/gi,
+    "$1",
+  );
   for (const [tag] of markup.matchAll(TAG)) {
     for (const [, name, ...values] of tag.matchAll(ATTRIBUTE)) {
       const value = values.find((v) => v !== undefined);
@@ -308,7 +311,9 @@ function brokenWebLinks(root, dist) {
           (p) => existsSync(join(dist, p)) && statSync(join(dist, p)).isFile(),
         );
     if (!target) return "doesn't exist";
-    if (id && pages.has(target) && !pages.get(target).ids.has(id))
+    // Browsers scroll to the top for #top, with or without a matching id.
+    if (!id || id.toLowerCase() === "top") return;
+    if (pages.has(target) && !pages.get(target).ids.has(id))
       return "has no matching heading";
   }
 
@@ -328,12 +333,21 @@ function brokenWebLinks(root, dist) {
   });
 }
 
+// Where a link leads, spelled one way: a page and its Markdown version, or a
+// relative and an absolute link, can name the same place differently.
+function destination(page, link) {
+  const base = `${SITE_URL}/${page.replace(/(\.md|\/index\.html)$/, "/")}`;
+  const url = URL.parse(link.replaceAll("&amp;", "&"), base);
+  if (!url) return link;
+  return url.origin + url.pathname.replace(/(\.md|\/)$/, "") + url.hash;
+}
+
 // The line of a page's README or guide that has this link, or 0 when it came
-// from the layout. The build rewrites links, so compare the part that survives.
+// from the layout.
 function sourceLine(root, page, url) {
   const file = sourceOf(page);
   if (!file || !existsSync(join(root, file))) return 0;
-  const name = (link) => link.replace(/(\.md|\/)$/, "").match(/[^/#]+$/)?.[0];
+  const target = destination(page, url);
   let fenced = false;
   return (
     readFileSync(join(root, file), "utf8")
@@ -344,8 +358,7 @@ function sourceLine(root, page, url) {
         const prose = text.replace(/`[^`]*`/g, "");
         return [...prose.matchAll(LINK), ...prose.matchAll(/href="([^"]+)"/g)]
           .map(([, inline, reference]) => inline ?? reference)
-          .filter((link) => !/^https?:/.test(link) || link.startsWith(SITE_URL))
-          .some((link) => name(link) === name(url));
+          .some((link) => destination(page, link) === target);
       }) + 1
   );
 }
@@ -368,6 +381,21 @@ export function annotate(root, problem) {
     : `::error title=Docs build::${message}`;
 }
 
+// A page and its Markdown version report the same bad link, and GitHub shows
+// only 10 errors per step, so each link is marked once.
+export function annotations(root, problems) {
+  const unique = new Map();
+  for (const problem of problems) {
+    const [, page, url, reason] = problem.match(/^(.*?): "([^"]+)" (.*)/) ?? [];
+    const authored = url && sourceLine(root, page, url);
+    const key = authored
+      ? `${sourceOf(page)} ${destination(page, url)} ${reason}`
+      : problem;
+    if (!unique.has(key)) unique.set(key, annotate(root, problem));
+  }
+  return [...unique.values()];
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = resolve(
     process.argv[2] ?? join(fileURLToPath(import.meta.url), "../.."),
@@ -375,10 +403,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { problems } = checkDocsBuild(root);
   if (problems.length) {
     console.error(`check-docs-build: ${problems.length} problem(s)\n`);
-    for (const problem of problems) {
-      console.error(`  - ${problem}`);
-      if (process.env.GITHUB_ACTIONS) console.log(annotate(root, problem));
-    }
+    for (const problem of problems) console.error(`  - ${problem}`);
+    if (process.env.GITHUB_ACTIONS)
+      console.log(annotations(root, problems).join("\n"));
     process.exit(1);
   }
   console.log("check-docs-build: built site OK");

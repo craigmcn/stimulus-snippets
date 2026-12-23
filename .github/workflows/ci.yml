@@ -42,7 +42,9 @@ jobs:
         working-directory: docs
       - run: npm run check
         working-directory: docs
+      # Even after a failure above, so authors see every link problem at once.
       - run: node scripts/check-external-links.mjs
+        if: ${{ !cancelled() }}
 
   # Writing advice, shown as warnings beside the lines in a PR. GitHub shows only
   # 10 per step, so keep the docs free of old ones.
