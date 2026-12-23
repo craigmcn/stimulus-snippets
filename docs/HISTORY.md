@@ -130,9 +130,9 @@ Dated narrative of what was built and why, moved out of `CLAUDE.md` on 2026-12-0
 - **`relative-time`'s test file needed real timers specifically for the axe-core assertion** — `axe-core`'s async internals rely on real `setTimeout` scheduling to resolve; with `vi.useFakeTimers()` active (needed for every other test in the file to control "now" and the re-render interval), `axe.run()` hangs until the test times out. Fixed by calling `vi.useRealTimers()` right before the `getA11yViolations` call in the accessibility test only, and guarding the shared `afterEach`'s `vi.advanceTimersByTimeAsync` behind `vi.isFakeTimers()` so it doesn't throw once timers are already real. Worth remembering for any future controller whose tests mix fake timers with the axe a11y check.
 - **`direct-upload-progress` deliberately does not name an action method `initialize`** — Stimulus controllers have a reserved `initialize()` lifecycle callback (called once, before `connect()`), and ActiveStorage's first direct-upload event is literally named `direct-upload:initialize`. Naming the action handler `initialize` to match would silently override Stimulus's own lifecycle hook instead of registering a normal action method. The handler is named `add` instead; the README/HTML examples still wire `direct-upload:initialize->direct-upload-progress#add`.
 
-### Open PRs (pending merge)
+### Open PRs (since merged)
 
-- **PR #27** (`feat/direct-upload-progress-controller`) — `direct-upload-progress` controller + the `match-validator` checkpoint commit it absorbed from the now-deleted `chore/checkpoint-match-validator` branch, plus a follow-up commit addressing `copilot-review-triage` findings (Map cleanup on terminal events, README doc gap). Self-reviewed (`/review-pr`) and Copilot-triaged; awaiting merge.
+- **PR #27** (`feat/direct-upload-progress-controller`) — `direct-upload-progress` controller + the `match-validator` checkpoint commit it absorbed from the now-deleted `chore/checkpoint-match-validator` branch, plus a follow-up commit addressing `copilot-review-triage` findings (Map cleanup on terminal events, README doc gap). Self-reviewed (`/review-pr`) and Copilot-triaged; merged 2026-06-26.
 
 ### Next components (planned)
 
