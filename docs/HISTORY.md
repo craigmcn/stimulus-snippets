@@ -244,3 +244,8 @@ Second of the three docs platform PRs ([plan](planning/docs-search-plan.md)).
 - **Announcements needed a fix.** Pagefind puts its live regions on `<body>` but opens the dialog with `showModal()`, which hides everything outside it from screen readers. The text changed in the DOM, so a DOM check passed while nothing was exposed; review caught it. `Layout.astro` now moves the regions into the dialog when it opens. Chrome's accessibility tree exposes "3 results for password" and "No results for kubernetes"; not yet confirmed with a real screen reader.
 - **Contrast of selected results.** Pagefind paints the selected result with `--pf-skeleton` and key hints with `--pf-hover`; the greys first mapped there left highlighted text at 4.05:1 in light. The first axe run missed it by using a touch viewport with nothing selected. Both now use `--sidebar-bg`.
 - **`check-docs-build` guards both search fixes:** the announcer script (and Pagefind still using that attribute name), and code samples staying out of the index.
+
+## 2026-12-22: code sample contrast
+
+- Code samples used `github-light` and `github-dark`, whose comments, keywords and tags fell below 4.5:1: as low as 4.16 on the light grey background and 3.05 on dark. They now use GitHub's high-contrast themes, where the lowest is 4.58 (comments, light). `github-light-default` was tried and still failed on comments (4.13).
+- axe is clean on all 27 pages at 1200px, in light and dark, through both the system setting and the theme toggle. At 375px, tables that scroll sideways still can't be reached by keyboard (`scrollable-region-focusable`); not fixed here.
