@@ -244,9 +244,10 @@ export function checkDocsBuild(root) {
     }
   }
 
-  problems.push(...brokenWebLinks(dist));
+  problems.push(...brokenWebLinks(root, dist));
 
-  return { problems };
+  // One line each: GitHub reads a line starting with :: as a command.
+  return { problems: problems.map((problem) => problem.replace(/\s+/g, " ")) };
 }
 
 // The README or guide a built page comes from, or undefined for other pages.
@@ -257,73 +258,114 @@ function sourceOf(page) {
     return `components/${path}/README.md`;
 }
 
+// Links and ids from real tags only. Code samples hold escaped markup, and
+// scripts can hold anything, so neither may count.
+const TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+const ATTRIBUTE = /\s(href|src|id)=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+function linksAndIds(html) {
+  const links = new Set();
+  const ids = new Set();
+  const markup = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, "$1");
+  for (const [tag] of markup.matchAll(TAG)) {
+    for (const [, name, ...values] of tag.matchAll(ATTRIBUTE)) {
+      const value = values.find((v) => v !== undefined);
+      (name.toLowerCase() === "id" ? ids : links).add(value);
+    }
+  }
+  return { links, ids };
+}
+
 // Every link on every web page: the page or file must exist, and so must the
 // heading. A shared sidebar link is reported once, not once per page.
-function brokenWebLinks(dist) {
+function brokenWebLinks(root, dist) {
   const pages = new Map(
     readdirSync(dist, { recursive: true })
       .filter((path) => path.endsWith(".html"))
-      .sort((a, b) => !sourceOf(a) - !sourceOf(b) || a.localeCompare(b))
-      .map((path) => [path, readFileSync(join(dist, path), "utf8")]),
+      .sort()
+      .map((path) => [
+        path,
+        linksAndIds(readFileSync(join(dist, path), "utf8")),
+      ]),
   );
+
+  function fault(page, link) {
+    const base = `${SITE_URL}/${page.replace(/[^/]*$/, "")}`;
+    const url = URL.parse(link.replaceAll("&amp;", "&"), base);
+    if (!url) return "is badly formed";
+    // Pagefind's own files have a clearer check of their own above.
+    if (url.origin !== SITE_URL || url.pathname.startsWith("/pagefind/"))
+      return;
+    let path, id;
+    try {
+      path = decodeURIComponent(url.pathname).slice(1);
+      id = decodeURIComponent(url.hash.slice(1));
+    } catch {
+      return "is badly formed";
+    }
+    const target = link.startsWith("#")
+      ? page
+      : [path, join(path, "index.html")].find(
+          (p) => existsSync(join(dist, p)) && statSync(join(dist, p)).isFile(),
+        );
+    if (!target) return "doesn't exist";
+    if (id && pages.has(target) && !pages.get(target).ids.has(id))
+      return "has no matching heading";
+  }
+
   const found = new Map();
-  for (const [page, html] of pages) {
-    const links = [...html.matchAll(/\s(?:href|src)="([^"]*)"/g)];
-    for (const link of new Set(links.map(([, url]) => url))) {
-      const base = `${SITE_URL}/${page.replace(/[^/]*$/, "")}`;
-      const url = URL.parse(link.replaceAll("&amp;", "&"), base);
-      // Pagefind's own files have a clearer check of their own above.
-      if (url?.origin !== SITE_URL || url.pathname.startsWith("/pagefind/"))
-        continue;
-      const path = decodeURIComponent(url.pathname).slice(1);
-      const target = link.startsWith("#")
-        ? page
-        : [path, join(path, "index.html")].find(
-            (p) =>
-              existsSync(join(dist, p)) && statSync(join(dist, p)).isFile(),
-          );
-      const id = decodeURIComponent(url.hash.slice(1));
-      let reason;
-      if (!target) reason = "doesn't exist";
-      else if (
-        id &&
-        pages.has(target) &&
-        !pages.get(target).includes(`id="${id}"`)
-      )
-        reason = "has no matching heading";
+  for (const [page, { links }] of pages) {
+    for (const link of links) {
+      const reason = fault(page, link);
       if (!reason) continue;
       const key = `"${link}" ${reason}`;
-      found.set(key, [...(found.get(key) ?? []), page]);
+      found.set(key, { link, on: [...(found.get(key)?.on ?? []), page] });
     }
   }
-  return [...found].map(
-    ([key, on]) =>
-      `${on[0]}: ${key}${on.length > 1 ? ` (on ${on.length} pages)` : ""}`,
+  return [...found].flatMap(([key, { link, on }]) => {
+    const authored = on.filter((page) => sourceLine(root, page, link));
+    if (authored.length) return authored.map((page) => `${page}: ${key}`);
+    return `${on[0]}: ${key}${on.length > 1 ? ` (on ${on.length} pages)` : ""}`;
+  });
+}
+
+// The line of a page's README or guide that has this link, or 0 when it came
+// from the layout. The build rewrites links, so compare the part that survives.
+function sourceLine(root, page, url) {
+  const file = sourceOf(page);
+  if (!file || !existsSync(join(root, file))) return 0;
+  const name = (link) => link.replace(/(\.md|\/)$/, "").match(/[^/#]+$/)?.[0];
+  let fenced = false;
+  return (
+    readFileSync(join(root, file), "utf8")
+      .split("\n")
+      .findIndex((text) => {
+        if (/^\s*```/.test(text)) fenced = !fenced;
+        if (fenced) return false;
+        const prose = text.replace(/`[^`]*`/g, "");
+        return [...prose.matchAll(LINK), ...prose.matchAll(/href="([^"]+)"/g)]
+          .map(([, inline, reference]) => inline ?? reference)
+          .filter((link) => !/^https?:/.test(link) || link.startsWith(SITE_URL))
+          .some((link) => name(link) === name(url));
+      }) + 1
   );
 }
 
 // A GitHub annotation, on the README line at fault when there is one.
 export function annotate(root, problem) {
-  const message = problem.replaceAll("%", "%25");
-  const file = sourceOf(problem.split(": ")[0]);
-  if (!file || !existsSync(join(root, file)))
-    return `::error title=Docs build::${message}`;
+  const message = problem
+    .replaceAll("%", "%25")
+    .replaceAll("\r", "%0D")
+    .replaceAll("\n", "%0A");
+  const page = problem.split(": ")[0];
+  const file = sourceOf(page);
   const [, url] = problem.match(/"([^"]+)"/) ?? [];
-  let line = 1;
-  if (url) {
-    // The build rewrites links, so compare the part that survives. A link the
-    // file doesn't have came from the layout.
-    const name = (link) => link.replace(/(\.md|\/)$/, "").match(/[^/#]+$/)?.[0];
-    const lines = readFileSync(join(root, file), "utf8").split("\n");
-    line =
-      lines.findIndex((text) =>
-        [...text.matchAll(LINK)].some(
-          ([, inline, reference]) => name(inline ?? reference) === name(url),
-        ),
-      ) + 1;
-    if (!line) return `::error title=Docs build::${message}`;
-  }
-  return `::error file=${file},line=${line},title=Docs build::${message}`;
+  // Without a link, only a Markdown page's problem comes from its README.
+  const line = url
+    ? sourceLine(root, page, url)
+    : Number(page.endsWith(".md") && existsSync(join(root, file ?? "")));
+  return file && line
+    ? `::error file=${file},line=${line},title=Docs build::${message}`
+    : `::error title=Docs build::${message}`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

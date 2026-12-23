@@ -18,7 +18,7 @@ yarn test:hooks      # guard-main-branch.sh cases, against throwaway repos (CI)
 yarn lint:prose       # Vale writing checks, warnings only (CI); needs `brew install vale`
 yarn check:links      # dead links to other sites, warnings only (CI)
 yarn new:component <name>   # scaffold a component; fill in its TODOs
-yarn verify          # all of the above plus the docs build when its inputs changed; pass/fail per check
+yarn verify          # every check that can fail CI (not lint:prose or check:links); docs build only when its inputs changed
 cd docs && npm run build && npm run check   # docs site build and output check (CI `docs` job)
 ```
 

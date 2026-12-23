@@ -3,4 +3,4 @@ message: "This sentence is over 45 words. Try splitting it."
 level: warning
 scope: sentence
 max: 45
-token: '\b(\w+)\b'
+token: '[\w''’-]+'

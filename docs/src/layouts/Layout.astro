@@ -298,7 +298,13 @@ const jsonLd = (
           else target.removeAttribute('tabindex');
         });
       });
-      document.querySelectorAll('.prose table').forEach((table) => tables.observe(table));
+      document.querySelectorAll('.prose table').forEach((table) => {
+        // Named after its heading, or a screen reader may announce just "table".
+        let heading = table.previousElementSibling;
+        while (heading && !/^H[1-6]$/.test(heading.tagName)) heading = heading.previousElementSibling;
+        if (heading) table.setAttribute('aria-label', heading.textContent!.trim());
+        tables.observe(table);
+      });
 
       const sidebarToggle = document.getElementById('sidebar-toggle');
       sidebarToggle?.addEventListener('click', () => {

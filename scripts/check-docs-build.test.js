@@ -219,6 +219,63 @@ describe("checkDocsBuild", () => {
     ]);
   });
 
+  const onAllPage = (html) => {
+    buildSite();
+    write("docs/dist/all/index.html", `${SEARCH}${html}`);
+    return checkDocsBuild(root).problems;
+  };
+
+  it("ignores links shown in code samples", () => {
+    expect(
+      onAllPage(
+        '<code>&lt;a href="/nope"></code><pre>&#x3C;img src="/no.png"></pre><script>let a = \'<a href="/x">\'</script>',
+      ),
+    ).toEqual([]);
+  });
+
+  it("checks links in tags with other quoting and awkward attributes", () => {
+    expect(
+      onAllPage(`<a data-action="click->x#y" href='/a'>1</a><a href=/b>2</a>`),
+    ).toEqual([
+      'all/index.html: "/a" doesn\'t exist',
+      'all/index.html: "/b" doesn\'t exist',
+    ]);
+  });
+
+  it("doesn't take data-id for a heading", () => {
+    expect(onAllPage('<p data-id="x"></p><a href="#x">x</a>')).toEqual([
+      'all/index.html: "#x" has no matching heading',
+    ]);
+  });
+
+  it("reports a badly formed link instead of crashing", () => {
+    expect(onAllPage('<a href="/50%-off">a</a><a href="#50%zz">b</a>')).toEqual(
+      [
+        'all/index.html: "/50%-off" is badly formed',
+        'all/index.html: "#50%zz" is badly formed',
+      ],
+    );
+  });
+
+  it("keeps a link with line breaks on one line", () => {
+    const [problem] = onAllPage('<a href="/x\n::warning::hi">a</a>');
+    expect(problem).not.toMatch(/[\r\n]/);
+  });
+
+  it("reports the same broken link in every file that has it", () => {
+    buildSite();
+    const link = `<a href="#gone">x</a>`;
+    write("components/foo/README.md", "[x](#gone)");
+    write("docs/src/content/guides/intro.md", "[x](#gone)");
+    write("docs/dist/foo/index.html", page("foo.md") + link);
+    write("docs/dist/guides/intro/index.html", page("guides/intro.md") + link);
+    write("docs/dist/all/index.html", SEARCH + link);
+    expect(checkDocsBuild(root).problems).toEqual([
+      'foo/index.html: "#gone" has no matching heading',
+      'guides/intro/index.html: "#gone" has no matching heading',
+    ]);
+  });
+
   it("reports a missing Markdown page once", () => {
     buildSite();
     rmSync(join(root, "docs/dist/guides/intro.md"));
@@ -245,6 +302,28 @@ describe("annotate", () => {
   it("doesn't blame a README for a link that comes from the layout", () => {
     expect(annotate(root, `foo/index.html: "/ba" doesn't exist`)).toBe(
       `::error title=Docs build::foo/index.html: "/ba" doesn't exist`,
+    );
+  });
+
+  it("skips code samples and other sites when finding the line", () => {
+    write(
+      "components/foo/README.md",
+      "[a](https://mdn.dev/tabs)\n```md\n[b](../tabs/)\n```\n[c](../tabs/)\n",
+    );
+    expect(
+      annotate(root, `foo/index.html: "../tabs/" doesn't exist`),
+    ).toContain("file=components/foo/README.md,line=5,");
+  });
+
+  it("doesn't blame a README for a fault in the page layout", () => {
+    expect(annotate(root, "foo/index.html: no search button")).toBe(
+      "::error title=Docs build::foo/index.html: no search button",
+    );
+  });
+
+  it("escapes line breaks", () => {
+    expect(annotate(root, "a\r\n::warning::b")).toBe(
+      "::error title=Docs build::a%0D%0A::warning::b",
     );
   });
 
