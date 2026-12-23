@@ -28,6 +28,10 @@ Each component README should include:
 4. `## API` — targets, values, and actions in a table.
 5. `## Accessibility` — ARIA roles, keyboard behaviour, screen reader considerations.
 
+## Writing checks
+
+CI marks lines in your pull request where the docs could be clearer, such as an unclear link or a very long sentence. These are suggestions and never block a merge. Broken links within the site do. To see the suggestions first, install [Vale](https://vale.sh) and run `yarn lint:prose`.
+
 ## Code style
 
 Run `yarn format` and `yarn lint` before committing. The pre-commit hook enforces both.

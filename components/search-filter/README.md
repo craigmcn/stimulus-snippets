@@ -70,5 +70,5 @@ application.register("search-filter", SearchFilterController);
 
 - The controller adds `aria-live="polite"` to the `empty` target on connect (if not already set), so screen readers announce when a search returns no results.
 - Matching is case-insensitive and ignores leading/trailing whitespace; it does not match across word boundaries (substring match only) or fuzzy-match typos.
-- Use `<input type="search">` for the built-in clear button and consistent mobile keyboard behavior.
+- Use `<input type="search">` for the built-in clear button and consistent mobile keyboard behaviour.
 - Hidden items are removed from the accessibility tree and tab order via the native `hidden` attribute, not just visually hidden with CSS.

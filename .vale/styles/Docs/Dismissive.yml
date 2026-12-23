@@ -1,0 +1,11 @@
+extends: existence
+message: "Leave out '%s': it can make a reader who's stuck feel slow."
+level: warning
+ignorecase: true
+tokens:
+  - simply
+  - easily
+  - obviously
+  - of course
+  - trivially?
+  - straightforward

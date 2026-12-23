@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs every check CI runs and reports pass/fail for each, so "done" has one
-// meaning. Keeps going after a failure, so one run shows everything to fix.
+// Runs every check that can fail CI and reports pass/fail for each, so "done"
+// has one meaning. Keeps going after a failure, to show everything to fix.
 // The docs build only runs when its inputs changed vs main (or with --docs).
 // Usage: node scripts/verify.mjs [--docs]
 import { spawnSync } from "node:child_process";

@@ -244,7 +244,156 @@ export function checkDocsBuild(root) {
     }
   }
 
-  return { problems };
+  problems.push(...brokenWebLinks(root, dist));
+
+  // One line each: GitHub reads a line starting with :: as a command.
+  return { problems: problems.map((problem) => problem.replace(/\s+/g, " ")) };
+}
+
+// The README or guide a built page comes from, or undefined for other pages.
+function sourceOf(page) {
+  const path = page.replace(/(\.md|\/index\.html)$/, "");
+  if (/^guides\/[^/]+$/.test(path)) return `docs/src/content/${path}.md`;
+  if (/^[^/.]+$/.test(path) && path !== "all")
+    return `components/${path}/README.md`;
+}
+
+// Links and ids from real tags only. Code samples hold escaped markup, and
+// comments and scripts can hold anything, so none of them may count.
+const TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+const ATTRIBUTE = /\s(href|src|id)=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+function linksAndIds(html) {
+  const links = new Set();
+  const ids = new Set();
+  const markup = html.replace(
+    /<!--[\s\S]*?-->|(<script\b[^>]*>)[\s\S]*?<\/script>/gi,
+    "$1",
+  );
+  for (const [tag] of markup.matchAll(TAG)) {
+    for (const [, name, ...values] of tag.matchAll(ATTRIBUTE)) {
+      const value = values.find((v) => v !== undefined);
+      (name.toLowerCase() === "id" ? ids : links).add(value);
+    }
+  }
+  return { links, ids };
+}
+
+// Every link on every web page: the page or file must exist, and so must the
+// heading. A shared sidebar link is reported once, not once per page.
+function brokenWebLinks(root, dist) {
+  const pages = new Map(
+    readdirSync(dist, { recursive: true })
+      .filter((path) => path.endsWith(".html"))
+      .sort()
+      .map((path) => [
+        path,
+        linksAndIds(readFileSync(join(dist, path), "utf8")),
+      ]),
+  );
+
+  function fault(page, link) {
+    const base = `${SITE_URL}/${page.replace(/[^/]*$/, "")}`;
+    const url = URL.parse(link.replaceAll("&amp;", "&"), base);
+    if (!url) return "is badly formed";
+    // Pagefind's own files have a clearer check of their own above.
+    if (url.origin !== SITE_URL || url.pathname.startsWith("/pagefind/"))
+      return;
+    let path, id;
+    try {
+      path = decodeURIComponent(url.pathname).slice(1);
+      id = decodeURIComponent(url.hash.slice(1));
+    } catch {
+      return "is badly formed";
+    }
+    const target = link.startsWith("#")
+      ? page
+      : [path, join(path, "index.html")].find(
+          (p) => existsSync(join(dist, p)) && statSync(join(dist, p)).isFile(),
+        );
+    if (!target) return "doesn't exist";
+    // Browsers scroll to the top for #top, with or without a matching id.
+    if (!id || id.toLowerCase() === "top") return;
+    if (pages.has(target) && !pages.get(target).ids.has(id))
+      return "has no matching heading";
+  }
+
+  const found = new Map();
+  for (const [page, { links }] of pages) {
+    for (const link of links) {
+      const reason = fault(page, link);
+      if (!reason) continue;
+      const key = `"${link}" ${reason}`;
+      found.set(key, { link, on: [...(found.get(key)?.on ?? []), page] });
+    }
+  }
+  return [...found].flatMap(([key, { link, on }]) => {
+    const authored = on.filter((page) => sourceLine(root, page, link));
+    if (authored.length) return authored.map((page) => `${page}: ${key}`);
+    return `${on[0]}: ${key}${on.length > 1 ? ` (on ${on.length} pages)` : ""}`;
+  });
+}
+
+// Where a link leads, spelled one way: a page and its Markdown version, or a
+// relative and an absolute link, can name the same place differently.
+function destination(page, link) {
+  const base = `${SITE_URL}/${page.replace(/(\.md|\/index\.html)$/, "/")}`;
+  const url = URL.parse(link.replaceAll("&amp;", "&"), base);
+  if (!url) return link;
+  return url.origin + url.pathname.replace(/(\.md|\/)$/, "") + url.hash;
+}
+
+// The line of a page's README or guide that has this link, or 0 when it came
+// from the layout.
+function sourceLine(root, page, url) {
+  const file = sourceOf(page);
+  if (!file || !existsSync(join(root, file))) return 0;
+  const target = destination(page, url);
+  let fenced = false;
+  return (
+    readFileSync(join(root, file), "utf8")
+      .split("\n")
+      .findIndex((text) => {
+        if (/^\s*```/.test(text)) fenced = !fenced;
+        if (fenced) return false;
+        const prose = text.replace(/`[^`]*`/g, "");
+        return [...prose.matchAll(LINK), ...prose.matchAll(/href="([^"]+)"/g)]
+          .map(([, inline, reference]) => inline ?? reference)
+          .some((link) => destination(page, link) === target);
+      }) + 1
+  );
+}
+
+// A GitHub annotation, on the README line at fault when there is one.
+export function annotate(root, problem) {
+  const message = problem
+    .replaceAll("%", "%25")
+    .replaceAll("\r", "%0D")
+    .replaceAll("\n", "%0A");
+  const page = problem.split(": ")[0];
+  const file = sourceOf(page);
+  const [, url] = problem.match(/"([^"]+)"/) ?? [];
+  // Without a link, only a Markdown page's problem comes from its README.
+  const line = url
+    ? sourceLine(root, page, url)
+    : Number(page.endsWith(".md") && existsSync(join(root, file ?? "")));
+  return file && line
+    ? `::error file=${file},line=${line},title=Docs build::${message}`
+    : `::error title=Docs build::${message}`;
+}
+
+// A page and its Markdown version report the same bad link, and GitHub shows
+// only 10 errors per step, so each link is marked once.
+export function annotations(root, problems) {
+  const unique = new Map();
+  for (const problem of problems) {
+    const [, page, url, reason] = problem.match(/^(.*?): "([^"]+)" (.*)/) ?? [];
+    const authored = url && sourceLine(root, page, url);
+    const key = authored
+      ? `${sourceOf(page)} ${destination(page, url)} ${reason}`
+      : problem;
+    if (!unique.has(key)) unique.set(key, annotate(root, problem));
+  }
+  return [...unique.values()];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -255,6 +404,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (problems.length) {
     console.error(`check-docs-build: ${problems.length} problem(s)\n`);
     for (const problem of problems) console.error(`  - ${problem}`);
+    if (process.env.GITHUB_ACTIONS)
+      console.log(annotations(root, problems).join("\n"));
     process.exit(1);
   }
   console.log("check-docs-build: built site OK");

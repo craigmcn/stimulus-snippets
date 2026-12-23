@@ -249,3 +249,14 @@ Second of the three docs platform PRs ([plan](planning/docs-search-plan.md)).
 
 - Code samples used `github-light` and `github-dark`, whose comments, keywords and tags fell below 4.5:1: as low as 4.16 on the light grey background and 3.05 on dark. They now use GitHub's high-contrast themes, where the lowest is 4.58 (comments, light). `github-light-default` was tried and still failed on comments (4.13).
 - axe is clean on all 27 pages at 1200px, in light and dark, through both the system setting and the theme toggle. At 375px, tables that scroll sideways still can't be reached by keyboard (`scrollable-region-focusable`); not fixed here.
+
+## 2026-12-22: feedback for docs authors
+
+Last of the three docs platform PRs ([plan](planning/docs-author-feedback-plan.md)).
+
+- **Links on built pages.** `check-docs-build` now follows every link and heading anchor (922 when added, none broken) and annotates the README line in CI. A link from the layout names no file, since no README is at fault.
+- **Links to other sites** warn only, and only for a 404, 410 or missing domain. The first run found two dead links in the well-covered-elsewhere guide: stimulus-components had renamed `rails-autosave` to `auto-submit` (already listed, so the rows were merged) and its modal to `dialog`.
+- **Vale** runs six rules written for these docs, as warnings. The trial found seven real problems (three "behavior" against eight "behaviour", four sentences over 45 words), now fixed. A sentence-case heading rule was dropped after 23 false hits out of 23.
+- **Wide tables** take keyboard focus when they overflow, and only then, so desktop gains no tab stops. Each is named after the heading above it. That clears the `scrollable-region-focusable` failures noted above; axe is now clean on every page at 375px too.
+- **Review found gaps in the link check.** It read links inside code samples and scripts, missed single-quoted ones, took `data-id` for a heading, crashed on a stray `%`, and could annotate the wrong line. Each now has a test. A link written in several files is reported in each; a layout link is reported once. A second review found that links were matched to a README line by their last part only, so a good `#usage` link could take the blame for a bad one; they're now compared by full destination.
+- **`docs` was never a required check**, so a failed docs build didn't block a merge. It's now in the `main` ruleset. `prose` stays optional, since it only advises.

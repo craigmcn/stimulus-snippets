@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkDocsBuild } from "./check-docs-build.mjs";
+import { annotate, annotations, checkDocsBuild } from "./check-docs-build.mjs";
 
 const SITE = "https://stimulus-snippets.dev";
 const SOURCE = "export default class extends Controller {}\n";
@@ -198,6 +198,98 @@ describe("checkDocsBuild", () => {
     },
   );
 
+  it("reports a broken link on a web page once, however many pages have it", () => {
+    buildSite();
+    for (const path of ["index.html", "all/index.html"])
+      write(`docs/dist/${path}`, `${SEARCH}<a href="/nope">x</a>`);
+    expect(checkDocsBuild(root).problems).toEqual([
+      'all/index.html: "/nope" doesn\'t exist (on 2 pages)',
+    ]);
+  });
+
+  it("reports a link to a heading that isn't there", () => {
+    buildSite();
+    write(
+      "docs/dist/all/index.html",
+      `${SEARCH}<h2 id="here">Here</h2><a href="#here">a</a><a href="#gone">b</a><a href="/foo/#gone">c</a>`,
+    );
+    expect(checkDocsBuild(root).problems).toEqual([
+      'all/index.html: "#gone" has no matching heading',
+      'all/index.html: "/foo/#gone" has no matching heading',
+    ]);
+  });
+
+  const onAllPage = (html) => {
+    buildSite();
+    write("docs/dist/all/index.html", `${SEARCH}${html}`);
+    return checkDocsBuild(root).problems;
+  };
+
+  it("ignores links shown in code samples", () => {
+    expect(
+      onAllPage(
+        '<code>&lt;a href="/nope"></code><pre>&#x3C;img src="/no.png"></pre><script>let a = \'<a href="/x">\'</script>',
+      ),
+    ).toEqual([]);
+  });
+
+  it("checks links in tags with other quoting and awkward attributes", () => {
+    expect(
+      onAllPage(`<a data-action="click->x#y" href='/a'>1</a><a href=/b>2</a>`),
+    ).toEqual([
+      'all/index.html: "/a" doesn\'t exist',
+      'all/index.html: "/b" doesn\'t exist',
+    ]);
+  });
+
+  it("doesn't take data-id for a heading", () => {
+    expect(onAllPage('<p data-id="x"></p><a href="#x">x</a>')).toEqual([
+      'all/index.html: "#x" has no matching heading',
+    ]);
+  });
+
+  it("reports a badly formed link instead of crashing", () => {
+    expect(onAllPage('<a href="/50%-off">a</a><a href="#50%zz">b</a>')).toEqual(
+      [
+        'all/index.html: "/50%-off" is badly formed',
+        'all/index.html: "#50%zz" is badly formed',
+      ],
+    );
+  });
+
+  it("allows #top, which browsers handle without an id", () => {
+    expect(onAllPage('<a href="#top">a</a><a href="/foo/#top">b</a>')).toEqual(
+      [],
+    );
+  });
+
+  it("ignores links in comments, but not the links after one", () => {
+    expect(
+      onAllPage(
+        '<!-- <a href="/no">a</a> <script> --><a href="/b">b</a><script></script>',
+      ),
+    ).toEqual(['all/index.html: "/b" doesn\'t exist']);
+  });
+
+  it("keeps a link with line breaks on one line", () => {
+    const [problem] = onAllPage('<a href="/x\n::warning::hi">a</a>');
+    expect(problem).not.toMatch(/[\r\n]/);
+  });
+
+  it("reports the same broken link in every file that has it", () => {
+    buildSite();
+    const link = `<a href="#gone">x</a>`;
+    write("components/foo/README.md", "[x](#gone)");
+    write("docs/src/content/guides/intro.md", "[x](#gone)");
+    write("docs/dist/foo/index.html", page("foo.md") + link);
+    write("docs/dist/guides/intro/index.html", page("guides/intro.md") + link);
+    write("docs/dist/all/index.html", SEARCH + link);
+    expect(checkDocsBuild(root).problems).toEqual([
+      'foo/index.html: "#gone" has no matching heading',
+      'guides/intro/index.html: "#gone" has no matching heading',
+    ]);
+  });
+
   it("reports a missing Markdown page once", () => {
     buildSite();
     rmSync(join(root, "docs/dist/guides/intro.md"));
@@ -205,5 +297,80 @@ describe("checkDocsBuild", () => {
       problem.startsWith("guides/intro.md: missing"),
     );
     expect(missing).toHaveLength(1);
+  });
+});
+
+describe("annotate", () => {
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "check-docs-build-"));
+    write("components/foo/README.md", "# Foo\n\n[Bar](../nope/) and 100%\n");
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("points at the README line with the broken link", () => {
+    expect(annotate(root, `foo.md: "${SITE}/nope.md" doesn't exist`)).toBe(
+      `::error file=components/foo/README.md,line=3,title=Docs build::foo.md: "${SITE}/nope.md" doesn't exist`,
+    );
+  });
+
+  it("doesn't blame a README for a link that comes from the layout", () => {
+    expect(annotate(root, `foo/index.html: "/ba" doesn't exist`)).toBe(
+      `::error title=Docs build::foo/index.html: "/ba" doesn't exist`,
+    );
+  });
+
+  it("skips code samples and other sites when finding the line", () => {
+    write(
+      "components/foo/README.md",
+      "[a](https://mdn.dev/tabs)\n```md\n[b](../tabs/)\n```\n[c](../tabs/)\n",
+    );
+    expect(
+      annotate(root, `foo/index.html: "../tabs/" doesn't exist`),
+    ).toContain("file=components/foo/README.md,line=5,");
+  });
+
+  it("marks the broken link, not another that ends the same way", () => {
+    write(
+      "components/foo/README.md",
+      "[a](#usage)\n[b](../bar/#usage)\n[c](../nope/#usage)\n",
+    );
+    const line = (url) =>
+      annotate(root, `foo/index.html: "${url}" doesn't exist`).match(
+        /line=(\d)/,
+      )?.[1];
+    expect(line("../nope/#usage")).toBe("3");
+    expect(line(`${SITE}/nope.md#usage`)).toBe("3");
+    expect(line("/old/bar/#usage")).toBeUndefined();
+  });
+
+  it("marks a link once when the page and its Markdown both have it", () => {
+    write("components/foo/README.md", "[a](../nope/) [b](../gone/)\n");
+    expect(
+      annotations(root, [
+        `foo.md: "${SITE}/nope.md" doesn't exist`,
+        `foo/index.html: "../nope/" doesn't exist`,
+        `foo/index.html: "../gone/" doesn't exist`,
+        "foo/index.html: no search button",
+        "foo/index.html: no search dialog",
+      ]),
+    ).toHaveLength(4);
+  });
+
+  it("doesn't blame a README for a fault in the page layout", () => {
+    expect(annotate(root, "foo/index.html: no search button")).toBe(
+      "::error title=Docs build::foo/index.html: no search button",
+    );
+  });
+
+  it("escapes line breaks", () => {
+    expect(annotate(root, "a\r\n::warning::b")).toBe(
+      "::error title=Docs build::a%0D%0A::warning::b",
+    );
+  });
+
+  it("leaves out the file when the problem isn't in one", () => {
+    expect(annotate(root, "search index: 100% wrong")).toBe(
+      "::error title=Docs build::search index: 100%25 wrong",
+    );
   });
 });
