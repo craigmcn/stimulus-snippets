@@ -1,0 +1,7 @@
+extends: substitution
+message: "Use '%s' instead of '%s': the docs use one spelling throughout."
+level: warning
+ignorecase: true
+swap:
+  behavior: behaviour
+  behaviors: behaviours

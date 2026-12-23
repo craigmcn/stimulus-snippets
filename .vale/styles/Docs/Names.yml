@@ -1,0 +1,11 @@
+extends: substitution
+message: "Write '%s', not '%s'."
+level: warning
+ignorecase: false
+swap:
+  Javascript: JavaScript
+  javascript: JavaScript
+  Typescript: TypeScript
+  Github: GitHub
+  StimulusJS: Stimulus
+  'Stimulus\.js': Stimulus

@@ -1,0 +1,2 @@
+{{range .Files}}{{$path := .Path}}{{range .Alerts}}::warning file={{$path}},line={{.Line}},col={{index .Span 0}},title={{.Check}}::{{.Message}}
+{{end}}{{end}}

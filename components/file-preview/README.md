@@ -71,5 +71,5 @@ Each `<li>` carries `data-file-preview-type="image"` or `"file"` so you can targ
 
 ## Notes
 
-- There's no per-file remove button. Removing one file from a `multiple` file input requires rebuilding its `FileList` via the `DataTransfer` API, which is real-browser-only behavior with no jsdom equivalent — out of scope for a controller this small. Use `clear` to reset the whole selection instead.
+- There's no per-file remove button. Removing one file from a `multiple` file input requires rebuilding its `FileList` via the `DataTransfer` API, which is real-browser-only behaviour with no jsdom equivalent — out of scope for a controller this small. Use `clear` to reset the whole selection instead.
 - Object URLs created for image thumbnails are revoked on the next render and on disconnect, so previewing many large images doesn't leak memory.

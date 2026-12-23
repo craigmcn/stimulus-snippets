@@ -42,3 +42,20 @@ jobs:
         working-directory: docs
       - run: npm run check
         working-directory: docs
+      - run: node scripts/check-external-links.mjs
+
+  # Writing advice, shown as warnings beside the lines in a PR. GitHub shows only
+  # 10 per step, so keep the docs free of old ones.
+  prose:
+    runs-on: ubuntu-latest
+    env:
+      VALE_VERSION: 3.33.1
+      VALE_SHA256: 72ea3b5b3fd73a06c036e30327feba0d0f90b76bb0921164be389f3feeea6bf1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Vale
+        run: |
+          curl -fsSLo vale.tar.gz "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          echo "${VALE_SHA256}  vale.tar.gz" | sha256sum -c -
+          tar -xzf vale.tar.gz -C "$RUNNER_TEMP" vale
+      - run: '"$RUNNER_TEMP/vale" --output=.vale/github.tmpl README.md CONTRIBUTING.md components docs/src/content/guides'

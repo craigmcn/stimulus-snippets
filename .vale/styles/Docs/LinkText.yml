@@ -1,0 +1,11 @@
+extends: existence
+message: "'%s' says nothing out of context, which is how screen readers list links. Name the destination."
+level: warning
+ignorecase: true
+scope: link
+tokens:
+  - "^here$"
+  - "^click here$"
+  - "^this$"
+  - "^link$"
+  - "^read more$"

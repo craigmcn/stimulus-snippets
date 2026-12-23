@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkDocsBuild } from "./check-docs-build.mjs";
+import { annotate, checkDocsBuild } from "./check-docs-build.mjs";
 
 const SITE = "https://stimulus-snippets.dev";
 const SOURCE = "export default class extends Controller {}\n";
@@ -198,6 +198,27 @@ describe("checkDocsBuild", () => {
     },
   );
 
+  it("reports a broken link on a web page once, however many pages have it", () => {
+    buildSite();
+    for (const path of ["index.html", "all/index.html"])
+      write(`docs/dist/${path}`, `${SEARCH}<a href="/nope">x</a>`);
+    expect(checkDocsBuild(root).problems).toEqual([
+      'all/index.html: "/nope" doesn\'t exist (on 2 pages)',
+    ]);
+  });
+
+  it("reports a link to a heading that isn't there", () => {
+    buildSite();
+    write(
+      "docs/dist/all/index.html",
+      `${SEARCH}<h2 id="here">Here</h2><a href="#here">a</a><a href="#gone">b</a><a href="/foo/#gone">c</a>`,
+    );
+    expect(checkDocsBuild(root).problems).toEqual([
+      'all/index.html: "#gone" has no matching heading',
+      'all/index.html: "/foo/#gone" has no matching heading',
+    ]);
+  });
+
   it("reports a missing Markdown page once", () => {
     buildSite();
     rmSync(join(root, "docs/dist/guides/intro.md"));
@@ -205,5 +226,31 @@ describe("checkDocsBuild", () => {
       problem.startsWith("guides/intro.md: missing"),
     );
     expect(missing).toHaveLength(1);
+  });
+});
+
+describe("annotate", () => {
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "check-docs-build-"));
+    write("components/foo/README.md", "# Foo\n\n[Bar](../nope/) and 100%\n");
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("points at the README line with the broken link", () => {
+    expect(annotate(root, `foo.md: "${SITE}/nope.md" doesn't exist`)).toBe(
+      `::error file=components/foo/README.md,line=3,title=Docs build::foo.md: "${SITE}/nope.md" doesn't exist`,
+    );
+  });
+
+  it("doesn't blame a README for a link that comes from the layout", () => {
+    expect(annotate(root, `foo/index.html: "/ba" doesn't exist`)).toBe(
+      `::error title=Docs build::foo/index.html: "/ba" doesn't exist`,
+    );
+  });
+
+  it("leaves out the file when the problem isn't in one", () => {
+    expect(annotate(root, "search index: 100% wrong")).toBe(
+      "::error title=Docs build::search index: 100%25 wrong",
+    );
   });
 });

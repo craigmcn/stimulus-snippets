@@ -38,7 +38,13 @@ export default [
   },
   {
     files: ["scripts/**"],
-    languageOptions: { globals: { process: "readonly" } },
+    languageOptions: {
+      globals: {
+        process: "readonly",
+        fetch: "readonly",
+        AbortSignal: "readonly",
+      },
+    },
   },
   {
     ...vitest.configs.recommended,

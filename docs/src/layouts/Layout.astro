@@ -290,6 +290,16 @@ const jsonLd = (
         if (dialog && announcer && !dialog.contains(announcer)) dialog.append(announcer);
       }).observe(searchModal, { subtree: true, attributeFilter: ['open'] });
 
+      // Safari can't scroll a wide table by keyboard unless it takes focus. Only
+      // tables that overflow get it, so the rest don't add tab stops.
+      const tables = new ResizeObserver((entries) => {
+        entries.forEach(({ target }) => {
+          if (target.scrollWidth > target.clientWidth) target.setAttribute('tabindex', '0');
+          else target.removeAttribute('tabindex');
+        });
+      });
+      document.querySelectorAll('.prose table').forEach((table) => tables.observe(table));
+
       const sidebarToggle = document.getElementById('sidebar-toggle');
       sidebarToggle?.addEventListener('click', () => {
         const expanded = sidebarToggle.getAttribute('aria-expanded') === 'true';

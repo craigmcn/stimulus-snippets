@@ -18,6 +18,7 @@ paths:
 - **`npm run check`** (`scripts/check-docs-build.mjs`) checks `docs/dist/`, so build first. Add an assertion there for any new page type or format.
 - **Search** is Pagefind, run by `npm run build` on the built site, so it doesn't exist under `npm run dev`: use `npm run preview`. Only articles marked `data-pagefind-body` are indexed. Leave `/all` out (it repeats every component) and keep `--exclude-selectors pre`: Pagefind falls back to shorter matches, so with HTML samples indexed, "phone" matched every `<p>`.
 - **Keep the script in `Layout.astro` that moves `[data-pagefind-announcer]` into the search dialog.** Without it, screen readers don't hear result counts. Check announcements in the accessibility tree, not the DOM.
+- **Links:** `npm run check` fails on any broken link or heading anchor on the built pages. Dead links to other sites and Vale's writing checks (`.vale/styles/Docs`) only warn. Fix or drop a warning rather than leave it: GitHub shows 10 per step, so old ones hide new ones.
 - **Code themes** in `astro.config.mjs` are the high-contrast ones on purpose: the standard GitHub themes fail 4.5:1 on the site's backgrounds.
 - **Search colours** are the `--pf-*` variables on `body` in `global.css`, mapped to the site's own.
 - **Keep `src/pages/404.astro`.** Without a `404.html`, Cloudflare Pages serves the home page with status 200 for every unknown URL.
