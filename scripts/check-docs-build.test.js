@@ -43,10 +43,10 @@ const writeIndex = (page_count) =>
     JSON.stringify({ languages: { en: { page_count } } }),
   );
 
-const writeFragment = (url, content) =>
+const writeFragment = (url, content, anchors = []) =>
   write(
     "docs/dist/pagefind/fragment/en_1.pf_fragment",
-    gzipSync(`pagefind_dcd${JSON.stringify({ url, content })}`),
+    gzipSync(`pagefind_dcd${JSON.stringify({ url, content, anchors })}`),
   );
 
 // The smallest built site that passes, with one component and one guide.
@@ -169,6 +169,24 @@ describe("checkDocsBuild", () => {
     expect(checkDocsBuild(root).problems).toEqual([
       "pagefind-component-ui.js: no data-pagefind-announcer, so search results may go unannounced",
     ]);
+  });
+
+  it("reports a page title indexed as a section of its own page", () => {
+    buildSite();
+    writeFragment("/foo/", "Foo. Usage.", [
+      { element: "h1", id: "foo", text: "Foo" },
+    ]);
+    expect(checkDocsBuild(root).problems).toEqual([
+      "search index: /foo/ repeats the page title as a section",
+    ]);
+  });
+
+  it("allows section links below the page title", () => {
+    buildSite();
+    writeFragment("/foo/", "Foo. Usage.", [
+      { element: "h2", id: "usage", text: "Usage" },
+    ]);
+    expect(checkDocsBuild(root).problems).toEqual([]);
   });
 
   it("reports code samples in a component's search text", () => {
