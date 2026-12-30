@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node ../scripts/clear-stale-docs-cache.mjs",
     "build": "astro build && pagefind --site dist --exclude-selectors pre",
     "preview": "astro preview",
     "check": "node ../scripts/check-docs-build.mjs"

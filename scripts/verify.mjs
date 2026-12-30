@@ -4,8 +4,7 @@
 // The docs build only runs when its inputs changed vs main (or with --docs).
 // Usage: node scripts/verify.mjs [--docs]
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +18,7 @@ function git(...args) {
 // What the Astro build reads (its source, every README and controller, the
 // category parser), its output check, and the Node version CI builds it with.
 const DOCS_INPUTS =
-  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^(components\/[^/]+\/)?README\.md$|^components\/[^/]+\/[^/]+_controller\.js$|^scripts\/(readme-categories|check-docs-build)\.mjs$|^\.node-version$/;
+  /^docs\/(src|public)\/|^docs\/[^/]+\.(mjs|json)$|^(components\/[^/]+\/)?README\.md$|^components\/[^/]+\/[^/]+_controller\.js$|^scripts\/(readme-categories|check-docs-build|clear-stale-docs-cache)\.mjs$|^\.node-version$/;
 
 // Files changed vs main: committed, staged, unstaged and untracked. -z keeps
 // paths unquoted, and --no-renames lists both sides of a rename.
@@ -62,33 +61,6 @@ if (process.argv.includes("--docs")) {
 } else {
   docsNotNeeded = true;
 }
-
-// Astro's render cache isn't keyed on the Markdown processor, so after a
-// config or renderer change it can serve stale HTML that passes the check.
-const docsDir = join(root, "docs");
-const configStamp = join(docsDir, "node_modules", ".verify-docs-config");
-function docsConfigHash() {
-  const hash = createHash("sha256");
-  for (const file of ["astro.config.mjs", "package-lock.json"]) {
-    const path = join(docsDir, file);
-    if (existsSync(path)) hash.update(readFileSync(path));
-  }
-  return hash.digest("hex");
-}
-function clearStaleDocsCache() {
-  if (!existsSync(join(docsDir, "node_modules"))) return;
-  const current = docsConfigHash();
-  const previous = existsSync(configStamp)
-    ? readFileSync(configStamp, "utf8")
-    : "";
-  if (previous === current) return;
-  console.log("verify: docs config changed since last build; clearing cache");
-  for (const dir of [".astro", "node_modules/.astro", "dist"]) {
-    rmSync(join(docsDir, dir), { recursive: true, force: true });
-  }
-  writeFileSync(configStamp, current);
-}
-if (checks.some(([label]) => label === "docs build")) clearStaleDocsCache();
 
 const results = [];
 for (const [label, command, args, cwd = root] of checks) {
