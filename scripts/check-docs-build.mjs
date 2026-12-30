@@ -159,7 +159,13 @@ export function checkDocsBuild(root) {
     const text = gunzipSync(
       readFileSync(join(dist, "pagefind", file)),
     ).toString();
-    const { url, content } = JSON.parse(text.slice(text.indexOf("{")));
+    const {
+      url,
+      content,
+      anchors = [],
+    } = JSON.parse(text.slice(text.indexOf("{")));
+    if (anchors.some(({ element }) => element === "h1"))
+      problems.push(`search index: ${url} repeats the page title as a section`);
     if (
       !url.startsWith("/guides/") &&
       content.includes("application.register(")
